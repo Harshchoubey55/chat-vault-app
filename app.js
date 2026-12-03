@@ -15,6 +15,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const nf = n => Number(n).toLocaleString('en-IN');
 const cleanPass = p => Vault.cleanPass(p);
 const coarse = matchMedia('(pointer:coarse)').matches;
+const CAN_DIR = 'webkitdirectory' in document.createElement('input');
 const P = {
   search:'M10.5 4a6.5 6.5 0 1 0 4.03 11.6l4.43 4.43 1.41-1.41-4.43-4.43A6.5 6.5 0 0 0 10.5 4Zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z',
   star:'m12 2.5 3 6.1 6.7 1-4.9 4.7 1.2 6.7-6-3.2-6 3.2 1.2-6.7-4.9-4.7 6.7-1L12 2.5Z',
@@ -1395,7 +1396,7 @@ function settings() {
   };
 }
 function importDlg() {
-  const d = modal(`<h2>Add chats and media</h2><p>Choose your chat exports (.zip or .txt) and your WhatsApp media folder, or a zip of it. Drop them anywhere on this page works too. Chats you already have only gain the messages that are new, and files already in the vault are skipped.</p><div class="acts"><button class="btn" data-x>Cancel</button>${coarse ? '' : '<button class="btn" data-act="pick-dir">Choose a folder</button>'}<button class="btn pri" data-act="pick-files">Choose files</button></div>`);
+  const d = modal(`<h2>Add chats and media</h2><p>Choose your chat exports (.zip or .txt) and your WhatsApp media folder, or a zip of it. Drop them anywhere on this page works too. Chats you already have only gain the messages that are new, and files already in the vault are skipped.</p>${coarse ? '<p class="muted">On a phone: choose your media folder with “Choose a folder”. If your phone only lets you pick files, open the folder and select everything in it. Add the chat zip with “Choose files”.</p>' : ''}<div class="acts"><button class="btn" data-x>Cancel</button>${CAN_DIR ? '<button class="btn" data-act="pick-dir">Choose a folder</button>' : ''}<button class="btn pri" data-act="pick-files">Choose files</button></div>`);
   d.querySelector('[data-x]').onclick = closeModal;
 }
 
