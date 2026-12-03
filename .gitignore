@@ -1,0 +1,10 @@
+# local test data and exports never belong here
+*.zip
+*.cvb
+*.txt
+!requirements*.txt
+fx/
+fx2/
+.DS_Store
+Thumbs.db
+__pycache__/
