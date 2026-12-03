@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; connect-src 'none'; manifest-src 'self'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#008069">
+<meta name="description" content="Read your exported chats offline, encrypted on your own device.">
+<title>Chat Vault</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+<script src="vault.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<section id="gate" class="gate" hidden>
+  <div class="g-wrap">
+    <div class="g-brand"><span data-ic="lock"></span>Chat Vault</div>
+    <div class="g-card">
+      <div>
+        <h1 id="gTitle">Your chats are locked</h1>
+        <p class="g-lede" id="gSub"></p>
+        <div id="gUnlock" class="unlock" hidden>
+          <form id="gForm"><input type="password" id="gPass" placeholder="Passphrase" autocomplete="current-password" aria-label="Passphrase"><button class="btn pri" id="gGo">Unlock</button></form>
+          <div class="gprog"><div class="prog" id="gProg" hidden><i></i></div><p id="gProgT"></p></div>
+          <p class="err" id="gErr" role="alert"></p>
+          <div class="g-links"><button class="linkbtn" data-act="g-restore">Restore a backup instead</button><button class="linkbtn dan" data-act="g-erase">Erase the vault on this device</button></div>
+        </div>
+        <div id="gCreate" class="unlock" hidden>
+          <form id="gcForm">
+            <label class="fld"><span>Passphrase</span><input type="password" id="gcP1" autocomplete="new-password"></label>
+            <label class="fld"><span>Type it again</span><input type="password" id="gcP2" autocomplete="new-password"></label>
+            <div class="meter"><i id="gcM"></i></div><p class="hint" id="gcH">Four or five random words work well, like <i>mango river seven lamp</i>.</p>
+            <button class="btn pri" id="gcGo">Create vault</button>
+          </form>
+          <div class="gprog"><div class="prog" id="gcProg" hidden><i></i></div></div>
+          <p class="err" id="gcErr" role="alert"></p>
+          <div class="g-links"><button class="linkbtn" data-act="g-restore">Restore from a backup</button><button class="linkbtn" data-act="g-legacy">Open a vault file from the older version</button></div>
+        </div>
+        <ul class="g-points m">
+          <li><span data-ic="check"></span><span><b>Stays on this device.</b> Your chats and media are read and stored by your browser. The app cannot connect anywhere.</span></li>
+          <li><span data-ic="check"></span><span><b>Locked with your passphrase.</b> Argon2id and AES-256-GCM. The passphrase is never stored.</span></li>
+          <li><span data-ic="check"></span><span><b>Works offline.</b> Install it on your phone or laptop.</span></li>
+        </ul>
+      </div>
+      <div class="g-art">
+        <div data-art></div>
+        <ul class="g-points">
+          <li><span data-ic="check"></span><span><b>Stays on this device.</b> Your chats and media are read and stored by your browser. The app cannot connect anywhere.</span></li>
+          <li><span data-ic="check"></span><span><b>Locked with your passphrase.</b> Argon2id and AES-256-GCM. The passphrase is never stored.</span></li>
+          <li><span data-ic="check"></span><span><b>Works offline.</b> Install it on your phone or laptop.</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="main" class="main" hidden>
+  <aside class="side">
+    <header class="head">
+      <span class="brand">Chat Vault</span>
+      <button class="ib" data-act="gallery" title="All media" aria-label="All media"><span data-ic="image"></span></button>
+      <button class="ib" data-act="import" title="Add chats" aria-label="Add chats"><span data-ic="add"></span></button>
+      <button class="ib" data-act="settings" title="Settings" aria-label="Settings"><span data-ic="sliders"></span></button>
+      <button class="ib" data-act="lock" title="Lock now" aria-label="Lock now"><span data-ic="lock"></span></button>
+    </header>
+    <div class="search"><label class="sbox"><span data-ic="search"></span><input id="q" type="search" placeholder="Search all chats and messages" autocomplete="off" aria-label="Search all chats and messages"></label></div>
+    <div class="chips"><button class="chip on" data-f="all">All</button><button class="chip" data-f="groups">Groups</button><button class="chip" data-f="starred">Starred</button></div>
+    <div id="banner"></div>
+    <div id="list" class="list"></div>
+  </aside>
+  <section class="pane">
+    <div id="empty" class="empty">
+      <div data-art style="width:min(300px,64%)"></div>
+      <h2>Your chats, unlocked</h2>
+      <p id="emStats"></p>
+      <ul class="tips">
+        <li>The search box on the left looks through every chat at once.</li>
+        <li>Tap a message to star it or copy it.</li>
+        <li>Open a chat's info to hide it, rename it, or merge in someone else's export of it.</li>
+      </ul>
+      <p class="lockline"><span data-ic="lock" class="sm"></span><span id="emLock"></span></p>
+    </div>
+    <div id="chat" class="chat" hidden>
+      <header class="head">
+        <button class="ib back" data-act="back" aria-label="Back to chats"><span data-ic="back"></span></button>
+        <span id="chAv"></span>
+        <div class="ch-t" data-act="info"><div class="ch-name" id="chName"></div><div class="ch-sub" id="chSub"></div></div>
+        <button class="ib" data-act="find" title="Search in this chat" aria-label="Search in this chat"><span data-ic="search"></span></button>
+        <button class="ib" data-act="date" title="Jump to a date" aria-label="Jump to a date"><span data-ic="calendar"></span></button>
+        <button class="ib" data-act="info" title="Chat info" aria-label="Chat info"><span data-ic="info"></span></button>
+        <div id="selBar" class="selbar" hidden>
+          <button class="ib" data-act="sel-x" aria-label="Cancel"><span data-ic="close"></span></button><b>1 selected</b>
+          <button class="ib" data-act="sel-info" title="Message info" aria-label="Message info"><span data-ic="info"></span></button>
+          <button class="ib" data-act="sel-star" id="selStar" aria-label="Star"><span data-ic="staro"></span></button>
+          <button class="ib" data-act="sel-copy" aria-label="Copy text"><span data-ic="copy"></span></button>
+        </div>
+      </header>
+      <div id="findBar" class="bar" hidden>
+        <input id="findIn" type="search" placeholder="Search in this chat" autocomplete="off" aria-label="Search in this chat">
+        <span class="cnt" id="findCnt"></span>
+        <button class="ib" data-act="find-up" title="Older match" aria-label="Older match"><span data-ic="up"></span></button>
+        <button class="ib" data-act="find-down" title="Newer match" aria-label="Newer match"><span data-ic="down"></span></button>
+        <button class="ib" data-act="bar-x" aria-label="Close search"><span data-ic="close"></span></button>
+      </div>
+      <div id="dateBar" class="bar" hidden>
+        <input id="dateIn" type="date" aria-label="Date to jump to">
+        <button class="btn sm pri" data-act="date-go">Go</button>
+        <button class="btn sm" data-act="date-first">First</button>
+        <button class="btn sm" data-act="date-last">Latest</button>
+        <button class="ib" data-act="bar-x" aria-label="Close"><span data-ic="close"></span></button>
+      </div>
+      <div id="msgs" class="msgs" tabindex="-1"></div>
+      <button id="toEnd" class="fab" data-act="to-end" title="Go to the latest message" aria-label="Go to the latest message" hidden><span data-ic="down"></span></button>
+    </div>
+    <section id="gal" class="gal" hidden></section>
+    <aside id="info" class="info" hidden></aside>
+  </section>
+</div>
+
+<div id="modal" class="modal" hidden></div>
+<div id="veil" class="veil" hidden><div><span data-ic="lock"></span><b>Hidden while you're away</b><small>Click or tap to show</small></div></div>
+<div id="dropov" class="dropov" hidden>Drop to add chats</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<input type="file" id="inFiles" multiple hidden>
+<input type="file" id="inDir" webkitdirectory multiple hidden>
+<input type="file" id="inRestore" multiple accept=".cvb" hidden>
+<input type="file" id="inLegacy" accept=".zip,application/zip" hidden>
+</body>
+</html>
