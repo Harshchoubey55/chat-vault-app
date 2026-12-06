@@ -9,6 +9,11 @@ An installable offline web app for reading exported WhatsApp chats together with
 - Links media to messages by file name, then by the time the phone saved the file, then by exact per-day counts. Anything left over stays in the vault as "Not linked" and can be attached from the message with a picker (close in time, within three days, or browse by month).
 - All media view with categories, linked / not linked filters, per-chat filter and a lightbox.
 - Search across all chats, starred messages, hidden chats (need the passphrase), archive, pin, rename, merge exports of the same chat.
+- The other person's export of a chat can be added from chat info; their messages are matched to the right sides and only missing ones are added.
+- Documents open inside the app: plain text and code, CSV/TSV as a table, Word, Excel and PowerPoint (and their OpenDocument versions), zip contents, audio, SVG; PDFs open in the browser's viewer.
+- Messages and files can be deleted. Deleted items are remembered so a later import does not bring them back.
+- Duplicate clean-up: files stored twice (same SHA-256) and second copies wrongly linked by time inside a chat. Imports skip both.
+- The phone back button steps back through the app and only leaves it from the chat list.
 - Incremental saves: only changed chats and metadata are re-encrypted.
 - Encrypted backups to `.cvb` files (split into ~1 GB parts), restore, and import of vault files from the earlier single-page version.
 
@@ -22,6 +27,8 @@ An installable offline web app for reading exported WhatsApp chats together with
 | Files | 1 MiB chunks, AES-256-GCM, AAD = file id, chunk index and chunk count, last chunk padded to 4 KiB. Thumbnails are encrypted the same way. |
 | Storage | IndexedDB (`chat-vault-2`). Persistent storage is requested. Only one tab can hold the vault open (Web Locks). |
 | Page | Strict CSP (`connect-src 'none'`, no inline scripts, no frames), no referrer, frame busting, auto-lock after inactivity, blur when hidden. |
+| Device unlock | Optional. A platform passkey with the PRF extension (fingerprint, face or screen lock) gives a secret that HKDF turns into an AES-256-GCM key wrapping the same master key. Kept on that device only, never in backups; the passphrase can be required again every 7 or 30 days. |
+| Updates | A new version is downloaded in the background but only installed when the user taps Update. The dialog shows the release notes and which app files differ, compared byte for byte. |
 | Backups | The stored ciphertext is copied as is, so a backup opens with the same passphrase. Restore checks every part and decrypts the main record before replacing anything. |
 
 Nothing can recover a forgotten passphrase.
