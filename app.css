@@ -310,4 +310,17 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
 .drow audio{display:block;width:100%;max-width:340px;height:34px;margin-top:4px}
 .gprog{margin:14px 0 0}.gprog .prog{margin:0 0 6px}.gprog p{margin:0;font-size:13px;color:var(--sub);min-height:1.3em}
 .g-links{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:10px}
-.unlock .fld{margin:0 0 10px}
+.unlock .fld{margin:0 0 10px;flex:1 1 100%}.unlock form>.meter,.unlock form>.hint{flex:1 1 100%;margin-top:0}
+.pw{position:relative;display:block;min-width:0}.unlock form>.pw{flex:1 1 220px}.fld>.pw{font-size:inherit;color:inherit;margin:0}
+.pw>input{width:100%;padding-right:46px}.pw>.eye{position:absolute;right:2px;top:50%;transform:translateY(-50%)}
+.btn.bio{width:100%;margin-top:12px;white-space:normal;text-align:center;line-height:1.25;padding:8px 16px}.btn.bio .i{width:22px;height:22px}
+.upd{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:55;display:flex;align-items:center;gap:12px;background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:12px;padding:8px 8px 8px 16px;box-shadow:0 6px 24px rgba(11,20,26,.25);font-size:14px;width:max-content;max-width:calc(100% - 24px)}
+.upd[hidden]{display:none}
+.dlg.docd{width:min(980px,100%)}.docd .lbh .ib{color:var(--sub)}.docd .lbh small{color:var(--sub)}
+.docv{max-height:calc(100dvh - 150px);overflow:auto;background:var(--field);border-radius:8px;padding:14px;color:var(--ink)}
+.docv p,.docv h3{color:var(--ink)}.docv .muted{color:var(--sub)}.docv h3{margin:14px 0 8px}.docv h3:first-child{margin-top:0}
+.txtv{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,Consolas,monospace}
+.docx p{margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}.docx .sp{height:4px;margin:0}
+.xt{overflow:auto;margin-bottom:10px}.xt table{border-collapse:collapse;font-size:13px}.xt td{border:1px solid var(--line2);padding:4px 8px;white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ellipsis}
+.zl{list-style:none;padding:0;margin:0}.zl li{display:flex;gap:12px;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line)}.zl span{overflow-wrap:anywhere}.zl small{color:var(--sub);white-space:nowrap}
+.pdfo{text-align:center;padding:24px 12px}.pdfo>.i{width:48px;height:48px;color:var(--sub)}.svgv{max-width:100%;background:#fff;border-radius:6px}.docv audio{width:100%}

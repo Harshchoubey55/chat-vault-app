@@ -26,6 +26,7 @@
         <p class="g-lede" id="gSub"></p>
         <div id="gUnlock" class="unlock" hidden>
           <form id="gForm"><input type="password" id="gPass" placeholder="Passphrase" autocomplete="current-password" aria-label="Passphrase"><button class="btn pri" id="gGo">Unlock</button></form>
+          <button class="btn bio" id="gBio" data-act="g-bio" hidden><span data-ic="finger"></span><span>Unlock with fingerprint or screen lock</span></button>
           <div class="gprog"><div class="prog" id="gProg" hidden><i></i></div><p id="gProgT"></p></div>
           <p class="err" id="gErr" role="alert"></p>
           <div class="g-links"><button class="linkbtn" data-act="g-restore">Restore a backup instead</button><button class="linkbtn dan" data-act="g-erase">Erase the vault on this device</button></div>
@@ -98,6 +99,7 @@
           <button class="ib" data-act="sel-info" title="Message info" aria-label="Message info"><span data-ic="info"></span></button>
           <button class="ib" data-act="sel-star" id="selStar" aria-label="Star"><span data-ic="staro"></span></button>
           <button class="ib" data-act="sel-copy" aria-label="Copy text"><span data-ic="copy"></span></button>
+          <button class="ib" data-act="sel-del" title="Delete from vault" aria-label="Delete from vault"><span data-ic="trash"></span></button>
         </div>
       </header>
       <div id="findBar" class="bar" hidden>
@@ -126,9 +128,11 @@
 <div id="veil" class="veil" hidden><div><span data-ic="lock"></span><b>Hidden while you're away</b><small>Click or tap to show</small></div></div>
 <div id="dropov" class="dropov" hidden>Drop to add chats</div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="upd" class="upd" hidden><span>A new version of Chat Vault is ready.</span><button class="btn sm pri" data-act="upd">See what's new</button></div>
 <input type="file" id="inFiles" multiple hidden>
 <input type="file" id="inDir" webkitdirectory multiple hidden>
 <input type="file" id="inRestore" multiple accept=".cvb" hidden>
+<input type="file" id="inTheirs" multiple accept=".zip,.txt,application/zip,text/plain" hidden>
 <input type="file" id="inLegacy" accept=".zip,application/zip" hidden>
 </body>
 </html>

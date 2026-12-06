@@ -42,7 +42,11 @@ const P = {
   link:'M10.6 13.4a1 1 0 0 0 1.4 0l4-4a3 3 0 0 0-4.2-4.2l-1.5 1.5 1.4 1.4 1.5-1.5a1 1 0 0 1 1.4 1.4l-4 4a1 1 0 0 0 0 1.4Zm2.8-2.8a1 1 0 0 0-1.4 0l-4 4a3 3 0 0 0 4.2 4.2l1.5-1.5-1.4-1.4-1.5 1.5a1 1 0 0 1-1.4-1.4l4-4a1 1 0 0 0 0-1.4Z',
   phone:'M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.33.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1L6.6 10.8Z',
   pinmap:'M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z',
-  check:'M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6L20.1 8.4 18.7 7l-9.2 9.2Z'
+  check:'M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6L20.1 8.4 18.7 7l-9.2 9.2Z',
+  eye:'M12 5c-5 0-9.3 3.1-11 7 1.7 3.9 6 7 11 7s9.3-3.1 11-7c-1.7-3.9-6-7-11-7Zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
+  eyeoff:'M2.8 2.8 1.4 4.2l3.3 3.3C3 8.7 1.8 10.2 1 12c1.7 3.9 6 7 11 7 1.6 0 3.1-.3 4.5-.9l3.3 3.3 1.4-1.4L2.8 2.8Zm9.2 13.7a4.5 4.5 0 0 1-4.1-6.3l1.5 1.5a2.5 2.5 0 0 0 2.9 2.9l1.5 1.5c-.6.3-1.2.4-1.8.4ZM12 5c5 0 9.3 3.1 11 7-.6 1.4-1.5 2.7-2.6 3.7l-3.3-3.3c.2-.4.4-.9.4-1.4A4.5 4.5 0 0 0 11.4 7.5L8.9 5.4C9.9 5.1 10.9 5 12 5Z',
+  trash:'M9 3h6l1 1h4v2H4V4h4l1-1ZM5 8h14l-1 12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 8Zm4 3v8h2v-8H9Zm4 0v8h2v-8h-2Z',
+  finger:'M12 2c-2.2 0-4.2.8-5.8 2.1l1.3 1.5A7 7 0 0 1 19 11v1h2v-1a9 9 0 0 0-9-9ZM4.9 5.6A9 9 0 0 0 3 11v3h2v-3c0-1.7.6-3.2 1.5-4.4L4.9 5.6ZM12 6a5 5 0 0 0-5 5v4c0 1.9.6 3.7 1.6 5.2l1.7-1.1A7 7 0 0 1 9 15v-4a3 3 0 0 1 6 0v1h2v-1a5 5 0 0 0-5-5Zm-1 5v4c0 3 1.2 5.6 3.2 7.4l1.4-1.4A8 8 0 0 1 13 15v-4h-2Zm4 3v1c0 1.6.5 3.1 1.3 4.3l1.7-1.1A6 6 0 0 1 17 15v-1h-2Z'
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 const ART = `<svg class="art" viewBox="0 0 320 240" aria-hidden="true"><ellipse class="a-sh" cx="160" cy="227" rx="118" ry="9"/><rect class="a-wall" x="38" y="14" width="244" height="202" rx="20"/>
@@ -403,6 +407,7 @@ function linkedIds() { const s = new Set(); for (const c of S.chats) { for (cons
 function rebuildPool() {
   POOL.files = []; POOL.byName.clear(); POOL.byDay.clear(); POOL.used.clear(); POOL.seen.clear();
   const linked = linkedIds();
+  for (const s of S.settings.gone || []) POOL.seen.add(s); // deleted on purpose: not added again
   for (const [id, x] of Object.entries(S.media)) {
     if (x.src) POOL.seen.add(x.src);
     if (linked.has(id)) continue;
@@ -465,7 +470,7 @@ async function storeFile(f, cid) {
   const src = await v.source();
   try { await Vault.putFile(id, src, f.size, b => { if (job) job.tick(b); }, job && job.ctl.signal); }
   catch (e) { await Vault.delFiles([[id, f.size]]).catch(() => {}); throw e; }
-  const meta = { n: v.name, t: type, z: f.size, src: v.name + '|' + f.size, cat: f.cat };
+  const meta = { n: v.name, t: type, z: f.size, src: v.name + '|' + f.size, cat: f.cat }; if (f._h) meta.h = f._h;
   if (cid) meta.c = cid; if (f.ft != null) meta.ft = f.ft; if (f.day) { meta.day = f.day; meta.seq = f.seq; } if (f.sent) meta.sent = 1; if (f.priv) meta.priv = 1; if (f.own) meta.own = 1;
   if ((/^image\//.test(type) && f.size > 160 * 1024) || (/^video\//.test(type) && f.size < 1073741824)) {
     const b = src instanceof Blob ? src.slice(0, src.size, type) : (await v.blob()).slice(0, f.size, type), th = await makeThumb(b, type);
@@ -476,6 +481,9 @@ async function storeFile(f, cid) {
   return id;
 }
 async function attach(c, m, f, how, rep) {
+  // a guessed link must not show the same picture a second time a few minutes away in the same chat
+  // (a copy saved within a minute of its own message is a real second send and is kept)
+  if ((how === 'date' || (how === 'time' && !(f.ft != null && Math.abs(f.ft - m.t) <= 60))) && await sameNearby(c, m, f).catch(() => false)) { POOL.used.add(f.i); if (rep) rep.same = (rep.same || 0) + 1; return false; }
   if (!f.id) { try { await storeFile(f, c.id); } catch (e) { if (e && e.name === 'AbortError') throw e; if (rep) rep.fail.push([f.name, e.message]); return false; } }
   else if (S.media[f.id]) S.media[f.id].c = c.id;
   m.m = f.id; if (how === 'date' || how === 'time') m.d = 1; else delete m.d; POOL.used.add(f.i);
@@ -543,14 +551,20 @@ async function buildGroup(g, rep, direct) {
 }
 function overlap(a, b) { const A = new Set(a.senders.map(nn)), B = b.senders.map(nn); if (!B.length || !A.size) return true; return B.filter(x => A.has(x)).length >= Math.ceil(Math.min(A.size, B.length) / 2); }
 function integrate(chat, rep) {
+  // the other person's export of a chat: kept apart until the merge dialog maps who is who
+  if (rep.into) { chat.title = rep.into.title + ' · their export'; chat.theirs = 1; S.chats.push(chat); rep.theirs.push(chat); rep.chats++; rep.msgs += chat.msgs.length; markDirty(chat); return; }
   const hit = S.chats.find(c => nn(c.title) === nn(chat.title) && overlap(c, chat));
   if (hit) { rep.merged++; rep.added += mergeMsgs(hit, chat, m => chat.senders[m.s]); chat._into = hit; markDirty(hit); return; }
   if (S.chats.some(c => nn(c.title) === nn(chat.title))) chat.title += ' (2)';
   S.chats.push(chat); rep.chats++; rep.msgs += chat.msgs.length; markDirty(chat);
 }
+// the same message from two exports of one chat gets the same key
+const msgKey = (t, n, m) => Math.floor(t / 60) + '|' + nn(n) + '|' + (m.f & 1 ? '#del' : m.f & 8 ? '#media' : normText(m.x));
 function mergeMsgs(dst, src, nameOf) {
-  const key = (t, n, m) => Math.floor(t / 60) + '|' + nn(n) + '|' + (m.f & 1 ? '#del' : m.f & 8 ? '#media' : normText(m.x));
+  const key = msgKey;
   const have = new Map(); for (const m of dst.msgs) { const k = key(m.t, sname(dst, m), m); (have.get(k) || have.set(k, []).get(k)).push(m); }
+  // messages deleted from the vault stay deleted when the same export is added again
+  for (const k of dst.gone || []) (have.get(k) || have.set(k, []).get(k)).push({ _gone: 1 });
   const idx = new Map(dst.senders.map((n, i) => [nn(n), i]));
   const sid = n => { const k = nn(n); if (!idx.has(k)) { idx.set(k, dst.senders.length); dst.senders.push(n); } return idx.get(k); };
   const add = [], E2E = /end-to-end encrypted/i, hasE2E = dst.msgs.some(m => m.s < 0 && E2E.test(m.x));
@@ -584,11 +598,13 @@ function startJob(title) {
 const gb = z => z >= 1073741824 ? (z / 1073741824).toFixed(2) + ' GB' : z >= 1048576 ? (z / 1048576).toFixed(0) + ' MB' : Math.max(1, Math.round(z / 1024)) + ' KB';
 const dur = s => s >= 3600 ? Math.floor(s / 3600) + ' h ' + Math.round((s % 3600) / 60) + ' min' : s >= 90 ? Math.round(s / 60) + ' min' : Math.round(s) + ' s';
 
-async function handleFiles(list) {
+async function handleFiles(list, opt = {}) {
   if (!list.length) return;
   if (JOB) return toast('An import is already running.');
-  if (!K) { heldFiles = list; const h = await Vault.head(); showGate(h ? 'unlock' : 'create'); $('#gSub').textContent = h ? `Unlock first. The ${nf(list.length)} file${list.length > 1 ? 's' : ''} you added will go into your vault.` : `Create your vault first. The ${nf(list.length)} file${list.length > 1 ? 's' : ''} you added will go into it.`; return; }
-  const rep = { chats: 0, msgs: 0, merged: 0, added: 0, media: 0, skip: [], fail: [], pool: 0, dup: 0, mName: 0, mTime: 0, mDate: 0, mPick: 0, pick: 0, big: 0, stored: 0, bytes: 0, stopped: false };
+  const into = opt.into ? S.chats.find(c => c.id === opt.into) : null;
+  if (!K) { if (opt.into) return; heldFiles = list; const h = await Vault.head(); showGate(h ? 'unlock' : 'create'); $('#gSub').textContent = h ? `Unlock first. The ${nf(list.length)} file${list.length > 1 ? 's' : ''} you added will go into your vault.` : `Create your vault first. The ${nf(list.length)} file${list.length > 1 ? 's' : ''} you added will go into it.`; return; }
+  const rep = { chats: 0, msgs: 0, merged: 0, added: 0, media: 0, skip: [], fail: [], pool: 0, dup: 0, mName: 0, mTime: 0, mDate: 0, mPick: 0, pick: 0, big: 0, stored: 0, bytes: 0, stopped: false, into, theirs: [] };
+  if (opt.into && !into) return;
   progress('Reading files…', 0);
   let g; try { g = await gather(list, rep); } catch (e) { closeModal(); return toast('Could not read the files: ' + e.message); }
   if (g.baks.length) { closeModal(); return restoreDlg(g.baks); }
@@ -613,7 +629,9 @@ async function handleFiles(list) {
     // files inside a chat's own export
     let k = 0;
     for (const d of direct) {
+      if (d.m && d.m._ex && d.m._ex._gone) continue; // its message was deleted from the vault
       const key = d.v.name + '|' + (d.v.size || 0), into = d.chat._into || d.chat;
+      if ((S.settings.gone || []).includes(key)) continue; // a file deleted from the vault
       let id = null;
       if (POOL.seen.has(key) && !fresh.includes(d)) { const ex = POOL.files.find(f => f.id && S.media[f.id] && S.media[f.id].src === key && !POOL.used.has(f.i)); if (ex) { POOL.used.add(ex.i); id = ex.id; } else id = Object.keys(S.media).find(x => S.media[x].src === key) || null; }
       if (!id) { job.say('Storing chat files…'); id = await storeFile({ vf: d.v, name: d.v.name, size: d.v.size || 0, ft: null, cat: catOf(d.v.dir || '', d.v.name), own: true }, into.id); POOL.seen.add(key); rep.media++; }
@@ -623,11 +641,13 @@ async function handleFiles(list) {
     }
     if (POOL.files.length && S.chats.length) { job.say('Linking media to messages…'); await linkMedia(rep); }
     if (keepAll) {
-      let n = 0;
+      let n = 0; const bySize = sizeIndex();
       for (const f of POOL.files) {
         if (!f.vf || POOL.used.has(f.i)) continue;
         job.say(`Storing ${CATS[f.cat] ? CATS[f.cat].toLowerCase() : 'files'}…`);
-        try { await storeFile(f); rep.stored++; } catch (e) { if (e && e.name === 'AbortError') throw e; rep.fail.push([f.name, e.message]); }
+        // the same content under another name is not stored a second time
+        if (await storedCopy(f, bySize).catch(() => null)) { rep.same = (rep.same || 0) + 1; job.tick(f.size); POOL.used.add(f.i); continue; }
+        try { await storeFile(f); rep.stored++; (bySize.get(f.size) || bySize.set(f.size, []).get(f.size)).push(f.id); } catch (e) { if (e && e.name === 'AbortError') throw e; rep.fail.push([f.name, e.message]); }
         if (++n % 150 === 0) await checkpoint();
       }
     }
@@ -640,6 +660,8 @@ async function handleFiles(list) {
   rebuildPool();
   rep.bytes = job.done; JOB = null; closeModal();
   sortChats(); if (UI.chat && !S.chats.includes(UI.chat)) UI.chat = null; renderList(); if (UI.chat) renderMsgs(); else showEmpty(); banner();
+  if (into && rep.theirs.length && S.chats.includes(into) && !rep.stopped) return mergeDlg(rep.theirs[0], into);
+  if (into && !rep.theirs.length) rep.skip.push(['their export', 'no chat was found in the files you chose']);
   showReport(rep);
 }
 async function checkpoint() { F.state = true; await persist(); }
@@ -654,6 +676,7 @@ function showReport(r) {
   if (ln) parts.push(`<li><b>${nf(ln)}</b> linked to their messages · ${nf(r.mName)} by file name, ${nf(r.mTime)} by the time the phone saved them${r.mDate ? `, ${nf(r.mDate)} by day` : ''}</li>`);
   if (r.stored) parts.push(`<li><b>${nf(r.stored)}</b> more files kept in the vault. Find them in All media, under “Not linked”.</li>`);
   if (r.pick) parts.push(`<li><b>${nf(r.pick)}</b> messages have possible files that could not be told apart. Tap “Choose a file” on them.</li>`);
+  if (r.same) parts.push(`<li>${r.same === 1 ? 'One file was a copy' : nf(r.same) + ' files were copies'} of a file already in the vault, so ${r.same === 1 ? 'it was' : 'they were'} not stored or linked twice</li>`);
   if (r.big) parts.push(`<li>${nf(r.big)} files over 4 GB were left out</li>`);
   if (r.bytes) parts.push(`<li>${gb(r.bytes)} encrypted and saved</li>`);
   if (r.stopped) parts.push('<li><b>Stopped.</b> Everything up to that point is saved. Add the same files again to continue; files already in the vault are skipped.</li>');
@@ -729,7 +752,7 @@ function mediaHTML(m, c, i) {
     if (/^image\//.test(t) && !/heic|heif/.test(t)) return `<button class="mimg${m.k === 'sticker' ? ' stkimg' : ''}" data-view="${m.m}" aria-label="Open photo"><img alt="" data-th="${m.m}"></button>`;
     if (/^video\//.test(t)) return m.k === 'gif' && meta.z < 24 * 1048576 ? `<div class="gifw"><video class="mvid" autoplay loop muted playsinline data-src="${m.m}"></video><span class="gifb">GIF</span></div>` : `<button class="mimg mv" data-view="${m.m}" aria-label="Play video"><img alt="" data-th="${m.m}">${playIc()}<span class="vz">${size(meta.z)}</span></button>`;
     if (/^audio\//.test(t)) return `<div class="aud">${ic('mic')}<audio class="maud" controls preload="none" data-src="${m.m}"></audio></div>`;
-    return `<div class="mchip">${ic('file')}<span><b>${esc(meta.n)}</b><small>${esc(ext(meta.n).toUpperCase() || label)} · ${size(meta.z)}</small></span><button class="btn sm" data-open="${m.m}">Save</button></div>`;
+    return `<div class="mchip">${ic('file')}<span><b>${esc(meta.n)}</b><small>${esc(ext(meta.n).toUpperCase() || label)} · ${size(meta.z)}</small></span>${canView(meta) ? `<button class="btn sm" data-doc="${m.m}">Open</button>` : `<button class="btn sm" data-open="${m.m}">Save</button>`}</div>`;
   }
   const n = c && POOL.files.length ? cands(c, m).length : 0;
   const btn = c && i != null && POOL.files.length ? `<button class="rm" data-pick="${i}">${n ? `Choose from ${nf(n)} possible file${n > 1 ? 's' : ''}` : 'Choose a file'}</button>` : '';
@@ -752,11 +775,11 @@ async function drawLB() {
   const c = lc, m = i >= 0 && c ? c.msgs[i] : null, who = m ? (isMe(sname(c, m)) ? 'You' : sname(c, m)) : meta.n, many = LB.list.length > 1;
   const when = m ? longDate(m.t) + ', ' + hm(m.t) : meta.ft != null ? 'Saved ' + longDate(meta.ft) + ', ' + hm(meta.ft) : '';
   const body = /^video\//.test(meta.t) ? `<video src="${esc(u)}" controls autoplay playsinline></video>` : `<img alt="" src="${esc(u)}">`;
-  const d = modal(`<div class="lbh"><span class="grow"><b>${esc(who)}</b><small>${c && c !== UI.chat ? esc(c.title) + ' · ' : !m ? (CATS[meta.cat] ? CATS[meta.cat] + ' · ' : '') + 'not linked · ' : ''}${when ? esc(when) + ' · ' : ''}${LB.k + 1} of ${nf(LB.list.length)}</small></span>${m ? '<button class="btn sm" data-lb="go">Show in chat</button>' : ''}<button class="btn sm" data-lb="save">Save</button><button class="ib" data-lb="x" aria-label="Close">${ic('close')}</button></div>
+  const d = modal(`<div class="lbh"><span class="grow"><b>${esc(who)}</b><small>${c && c !== UI.chat ? esc(c.title) + ' · ' : !m ? (CATS[meta.cat] ? CATS[meta.cat] + ' · ' : '') + 'not linked · ' : ''}${when ? esc(when) + ' · ' : ''}${LB.k + 1} of ${nf(LB.list.length)}</small></span>${m ? '<button class="btn sm" data-lb="go">Show in chat</button>' : ''}<button class="btn sm" data-lb="save">Save</button><button class="ib" data-lb="del" title="Delete from vault" aria-label="Delete from vault">${ic('trash')}</button><button class="ib" data-lb="x" aria-label="Close">${ic('close')}</button></div>
     <div class="lb">${many ? `<button class="ib lbn p" data-lb="prev" aria-label="Previous">${ic('back')}</button>` : ''}${body}${many ? `<button class="ib lbn n" data-lb="next" aria-label="Next">${ic('back', 'rev')}</button>` : ''}</div>${m && m.x ? `<p class="lbc">${fmt(m.x)}</p>` : ''}`, { wide: true });
   d.classList.add('lbd');
   d.onclick = e => { const b = e.target.closest('[data-lb]'); if (!b) return; const a = b.dataset.lb;
-    if (a === 'x') closeModal(); else if (a === 'prev' || a === 'next') stepLB(a === 'next' ? 1 : -1); else if (a === 'save') saveMedia(id);
+    if (a === 'x') closeModal(); else if (a === 'prev' || a === 'next') stepLB(a === 'next' ? 1 : -1); else if (a === 'save') saveMedia(id); else if (a === 'del') delFileDlg(id);
     else if (a === 'go') { closeModal(); if (c !== UI.chat || !$('#gal').hidden) openChat(c, i); else { if (matchMedia('(max-width:760px)').matches) { UI.info = false; $('#info').hidden = true; } jumpTo(i); } } };
   const lb = d.querySelector('.lb'); let sx = null;
   lb.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
@@ -870,9 +893,10 @@ function gGrid(list, label, limit) {
 function gRow(it, label) {
   const x = S.media[it.id], m = it.c && it.i >= 0 ? it.c.msgs[it.i] : null, w = m ? (isMe(sname(it.c, m)) ? 'You' : sname(it.c, m)) : '', who = label && it.c && w === it.c.title ? '' : w;
   const pack = ext(x.n) === 'was';
-  return `<div class="drow">${ic(/^audio\//.test(x.t) ? 'mic' : kIcon(x.cat))}<span><b>${esc(x.n.slice(0, 140))}</b><small>${label && it.c ? esc(it.c.title) + ' · ' : ''}${who ? esc(who) + ' · ' : ''}${it.t ? esc(shortDate(it.t)) + ' · ' : ''}${size(x.z)}${it.c ? '' : ' · not linked'}</small>${/^audio\//.test(x.t) && x.z < 64 * 1048576 ? `<audio controls preload="none" data-src="${it.id}"></audio>` : ''}</span>${pack ? `<button class="btn sm" data-pack="${it.id}">Open</button>` : ''}<button class="btn sm" data-open="${it.id}">Save</button>${it.c && it.i >= 0 ? `<button class="ib" data-go="${it.c.id}:${it.i}" title="Show in chat" aria-label="Show in chat">${ic('back', 'rev')}</button>` : ''}</div>`;
+  return `<div class="drow">${ic(/^audio\//.test(x.t) ? 'mic' : kIcon(x.cat))}<span><b>${esc(x.n.slice(0, 140))}</b><small>${label && it.c ? esc(it.c.title) + ' · ' : ''}${who ? esc(who) + ' · ' : ''}${it.t ? esc(shortDate(it.t)) + ' · ' : ''}${size(x.z)}${it.c ? '' : ' · not linked'}</small>${/^audio\//.test(x.t) && x.z < 64 * 1048576 ? `<audio controls preload="none" data-src="${it.id}"></audio>` : ''}</span>${pack ? `<button class="btn sm" data-pack="${it.id}">Open</button>` : canView(x) && !/^audio\//.test(x.t) ? `<button class="btn sm" data-doc="${it.id}">Open</button>` : ''}<button class="btn sm" data-open="${it.id}">Save</button>${it.c && it.i >= 0 ? `<button class="ib" data-go="${it.c.id}:${it.i}" title="Show in chat" aria-label="Show in chat">${ic('back', 'rev')}</button>` : ''}</div>`;
 }
-function closeGal() { $('#gal').hidden = true; $('#gal').innerHTML = ''; GAL.vis = []; if (UI.chat) $('#chat').hidden = false; else { $('#main').classList.remove('open'); showEmpty(); } }
+// on a phone, closing All media goes back to where it was opened from: the chat, or the chat list
+function closeGal() { $('#gal').hidden = true; $('#gal').innerHTML = ''; GAL.vis = []; if (UI.chat) { $('#chat').hidden = false; if (!UI.galFrom && narrow()) $('#main').classList.remove('open'); } else { $('#main').classList.remove('open'); showEmpty(); } }
 function renderGallery(keepTop) {
   const g = $('#gal'), all = galItems(), names = { ...CATS, links: 'Links' };
   const tabs = Object.keys(names).filter(k => all[k].length || k === 'image' || k === UI.gtab);
@@ -892,7 +916,7 @@ function renderGallery(keepTop) {
   if (keepTop != null) gb.scrollTop = keepTop;
 }
 function openGallery() {
-  UI.gridN = 300; select(-1); closeBars();
+  UI.gridN = 300; select(-1); closeBars(); UI.galFrom = $('#main').classList.contains('open');
   $('#empty').hidden = true; $('#chat').hidden = true; $('#gal').hidden = false; $('#main').classList.add('open');
   renderGallery();
 }
@@ -1168,6 +1192,7 @@ function renderInfo(keepTop) {
       <button class="irow" data-act="archive">${ic('archive')}<span>${c.a ? 'Unarchive chat' : 'Archive chat'}</span></button>
       <button class="irow" data-act="hide">${ic('lock')}<span>${c.h ? 'Unhide this chat' : 'Hide this chat'}</span></button>
       <button class="irow" data-act="rename">${ic('sliders')}<span>Rename</span></button>
+      <button class="irow" data-act="theirs">${ic('add')}<span>Add their export of this chat</span></button>
       <button class="irow" data-act="merge">${ic('group')}<span>Merge into another chat</span></button>
       <button class="irow dan" data-act="delete">${ic('ban')}<span>Delete from vault</span></button>
     </div>
@@ -1224,33 +1249,45 @@ function guessMap(src, dst, sw) {
   if (open === 1 && src.senders.length <= 2 && !g.some(x => nn(x) === nn(dMe))) g[g.indexOf('__new')] = dMe;
   return g;
 }
-function mergeDlg() {
-  const src = UI.chat, targets = S.chats.filter(c => c !== src).sort((a, b) => a.title.localeCompare(b.title));
+// open a chat's info and pick the other person's export of it
+function theirsDlg() {
+  const c = UI.chat; if (!c) return;
+  const d = modal(`<h2>Add their export of “${esc(c.title)}”</h2>
+    <p>Ask the other person to export this chat from their phone (Chat → More → Export chat, with media if you want their photos too) and send you the zip. Choose it here.</p>
+    <p>Their messages are added to this chat in the right places, messages you already have are skipped, and you confirm who is who before anything changes.</p>
+    <div class="acts"><button class="btn" data-x>Cancel</button><button class="btn pri" id="thGo">Choose their export</button></div>`);
+  d.querySelector('[data-x]').onclick = closeModal;
+  $('#thGo').onclick = () => { closeModal(); const inp = $('#inTheirs'); inp.dataset.c = c.id; inp.click(); };
+}
+function mergeDlg(from, fixed) {
+  const src = from || UI.chat, targets = fixed ? [fixed] : S.chats.filter(c => c !== src).sort((a, b) => a.title.localeCompare(b.title));
   if (!targets.length) return toast('There is no other chat to merge into.');
-  const d = modal(`<h2>Merge “${esc(src.title)}” into another chat</h2>
-    <p>Use this when you get the same chat from someone else's export. Messages that are already there are skipped, and any photos in this export are added to the matching messages.</p>
-    <label class="fld"><span>Chat to merge into</span><select id="mT">${targets.map(c => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select></label>
-    <label class="chk"><input type="checkbox" id="mSw"><span>This export came from the other person's phone, so their “You” means them</span></label>
+  const sw = !!(fixed || src.theirs);
+  const d = modal(`<h2>${fixed ? `Add their export to “${esc(fixed.title)}”` : `Merge “${esc(src.title)}” into another chat`}</h2>
+    <p>${fixed ? `Their export has ${nf(src.msgs.length)} messages. Messages that are already in your chat are skipped, and their photos are added to the matching messages. If you cancel, it stays as a separate chat named “${esc(src.title)}”.` : 'Use this when you get the same chat from someone else\'s export. Messages that are already there are skipped, and any photos in this export are added to the matching messages.'}</p>
+    <label class="fld"${fixed ? ' hidden' : ''}><span>Chat to merge into</span><select id="mT">${targets.map(c => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select></label>
+    <label class="chk"><input type="checkbox" id="mSw"${sw ? ' checked' : ''}><span>This export came from the other person's phone, so their “You” means them</span></label>
     <div id="mMap"></div>
     <div class="acts"><button class="btn" data-x>Cancel</button><button class="btn pri" id="mGo">Merge</button></div>`, { wide: true });
   const dst = () => S.chats.find(c => c.id === $('#mT').value);
   const draw = () => { const t = dst(), g = guessMap(src, t, $('#mSw').checked);
     $('#mMap').innerHTML = '<h3>Who is who</h3>' + src.senders.map((n, i) => `<div class="maprow"><span>${esc(n)}</span>${ic('back', 'flip')}<select data-s="${i}" aria-label="Match ${esc(n)}">${t.senders.map(x => `<option value="${esc(x)}"${nn(x) === nn(g[i]) ? ' selected' : ''}>${esc(x)}${isMe(x) ? ' (you)' : ''}</option>`).join('')}<option value="__new"${g[i] === '__new' ? ' selected' : ''}>Someone new: ${esc(n)}</option></select></div>`).join(''); };
   draw(); $('#mT').onchange = draw; $('#mSw').onchange = draw;
-  d.querySelector('[data-x]').onclick = closeModal;
+  d.querySelector('[data-x]').onclick = () => { closeModal(); if (fixed) { renderList(); toast(`Kept as a separate chat: “${src.title}”.`); } };
+  if (fixed) onCancel = () => renderList();
   $('#mGo').onclick = () => {
     const t = dst(), map = src.senders.map((n, i) => { const v = $(`#mMap select[data-s="${i}"]`).value; return v === '__new' ? n : v; });
     const added = mergeMsgs(t, src, m => map[m.s]); S.chats = S.chats.filter(c => c !== src); sortChats();
-    closeModal(); UI.info = false; $('#info').hidden = true; openChat(t); renderList(); markDirty(t); markDirty(src); markMeta(); toast(`Added ${nf(added)} messages to “${t.title}”.`);
+    closeModal(); UI.info = false; $('#info').hidden = true; openChat(t); renderList(); markDirty(t); markDirty(src); markMeta(); toast(`Added ${nf(added)} message${added === 1 ? '' : 's'} to “${t.title}”.`);
   };
 }
 
 /* ---------- dialogs ---------- */
 function modal(html, { wide = false, close = true } = {}) {
   const m = $('#modal'); m.innerHTML = `<div class="dlg${wide ? ' wide' : ''}" role="dialog" aria-modal="true">${html}</div>`; m.hidden = false; m.dataset.close = close ? '1' : '';
-  onCancel = null; const f = m.querySelector('[autofocus],input:not([type=checkbox]),select,button'); setTimeout(() => f && f.focus(), 30); return m.firstElementChild;
+  onCancel = null; eyes(m); const f = m.querySelector('[autofocus],input:not([type=checkbox]),select,button'); setTimeout(() => f && f.focus(), 30); syncSoon(); return m.firstElementChild;
 }
-function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; LB = null; }
+function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; LB = null; syncSoon(); }
 function dismiss() { if ($('#modal').hidden || !$('#modal').dataset.close) return false; const c = onCancel; onCancel = null; closeModal(); if (c) c(); return true; }
 function ask({ title, body = '', ok = 'OK', cancel = 'Cancel', danger = false }) {
   return new Promise(res => {
@@ -1324,6 +1361,7 @@ async function gateCreate(pass) {
 async function gateUnlock(pass) {
   if (!(await takeLock())) throw new Error(OTHER_TAB);
   try { await Vault.unlock(pass, kdfBar($('#gProg'))); } catch (e) { freeLock(); throw e; }
+  Vault.bioPassUsed().catch(() => {});
   $('#gProgT').textContent = 'Opening your chats…';
   await afterOpen(kdfBar($('#gProg')));
 }
@@ -1382,7 +1420,7 @@ function settings() {
     <label class="chk"><input type="checkbox" id="sBlur"${s.blur ? ' checked' : ''}><span>Blur the chats when I switch to another tab or app</span></label>
     <label class="chk"><input type="checkbox" id="sKeep"${s.keepAll !== false ? ' checked' : ''}><span>When adding a media folder, keep every file, not only the ones that match a message</span></label>
     <h3>Storage</h3><p class="muted" id="sUse">Checking…</p>
-    <div class="acts left"><button class="btn" data-act="m-backup">Back up</button><button class="btn" data-act="m-restore">Restore a backup</button><button class="btn" data-act="m-pass">Change passphrase</button>${INSTALL ? '<button class="btn" data-act="install">Install app</button>' : ''}<button class="btn danger-o" data-act="m-erase">Erase this device</button></div>
+    <div class="acts left"><button class="btn" data-act="m-backup">Back up</button><button class="btn" data-act="m-restore">Restore a backup</button><button class="btn" data-act="m-pass">Change passphrase</button>${BIO_OK ? '<button class="btn" data-act="bio">Fingerprint unlock</button>' : ''}<button class="btn" data-act="dups">Find duplicates</button>${INSTALL ? '<button class="btn" data-act="install">Install app</button>' : ''}<button class="btn danger-o" data-act="m-erase">Erase this device</button></div>
     <div class="acts"><button class="btn pri" data-x>Done</button></div>`);
   (async () => { const u = await Vault.usage(), p = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted().catch(() => false) : false, n = Object.keys(S.media).length, z = Object.values(S.media).reduce((a, x) => a + (x.z || 0), 0);
     const el = $('#sUse'); if (el) el.textContent = `${nf(S.chats.length)} chats · ${nf(n)} files (${gb(z)}). Using ${gb(u.used)}${u.quota ? ` of about ${gb(u.quota)} this browser allows` : ''}. ${p ? 'The browser keeps this storage until you erase it.' : 'The browser may clear this storage if the device runs low on space, so keep a backup.'}${s.bk ? ` Last backup: ${new Date(s.bk).toLocaleDateString()}.` : ' No backup yet.'}`; })();
@@ -1455,8 +1493,12 @@ async function legacyDlg(item) {
   const job = startJob('Moving the old vault file'); job.total = ids.reduce((a, id) => a + (st.media[id].z || 0), 0);
   const rep = { chats: 0, msgs: 0, merged: 0, added: 0, media: 0, skip: [], fail: [], pool: 0, dup: 0, mName: 0, mTime: 0, mDate: 0, mPick: 0, pick: 0, big: 0, stored: 0, bytes: 0, stopped: false };
   try {
+    const bySrc = new Map(Object.entries(S.media).map(([i, v]) => [v.src, i]));
     for (const id of ids) {
       const x = st.media[id]; job.say('Moving files…');
+      const ex = x.z ? bySrc.get(x.n + '|' + x.z) : null; // already in the vault from the media folder
+      if (ex) { map.set(id, ex); job.tick(x.z); rep.dup++; continue; }
+      if (x.z && (S.settings.gone || []).includes(x.n + '|' + x.z)) { job.tick(x.z); continue; }
       try { const b = await L.file(id); if (!b) continue; const nid = await storeFile({ vf: { name: x.n, size: b.size, dir: '', blob: async () => b, source: async () => b }, name: x.n, size: b.size, ft: null, cat: catOf('', x.n), own: !!x.c }, x.c); map.set(id, nid); rep.media++; }
       catch (e) { if (e && e.name === 'AbortError') throw e; rep.fail.push([x.n, e.message]); }
     }
@@ -1477,7 +1519,7 @@ function showGate(mode) {
   $('#main').hidden = true; $('#gate').hidden = false; veil(false);
   $('#gUnlock').hidden = !u; $('#gCreate').hidden = u; $('#gErr').textContent = ''; $('#gcErr').textContent = '';
   for (const id of ['#gProg', '#gcProg']) { $(id).hidden = true; $(id).firstElementChild.style.width = '0%'; }
-  $('#gProgT').textContent = '';
+  $('#gProgT').textContent = ''; hidePass(); gateBio();
   $('#gTitle').textContent = u ? 'Your chats are locked' : 'Create your vault';
   $('#gSub').textContent = u ? 'Enter your passphrase to open them.' : 'Choose a passphrase. Your chats and media are encrypted with it on this device, and nothing can open them without it. If you forget it, no one can recover them.';
   setTimeout(() => (u ? $('#gPass') : $('#gcP1')).focus(), 60);
@@ -1488,6 +1530,392 @@ function enterApp() {
   if (heldFiles) { const l = heldFiles; heldFiles = null; setTimeout(() => handleFiles(l), 50); }
 }
 function veil(on) { $('#veil').hidden = !(on && K && S.settings.blur && !$('#main').hidden); }
+
+/* ---------- app updates: downloaded in the background, installed only when the user says so ---------- */
+const SWOK = 'serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
+let UPD = null, UPD_GO = false, updAt = 0;
+function swAsk(w, msg) {
+  return new Promise(res => {
+    if (!w) return res(null);
+    const ch = new MessageChannel(), t = setTimeout(() => res(null), 6000);
+    ch.port1.onmessage = e => { clearTimeout(t); res(e.data); };
+    w.postMessage(msg, [ch.port2]);
+  });
+}
+async function swSetup() {
+  if (!SWOK) return;
+  let reg; try { reg = await navigator.serviceWorker.register('sw.js'); } catch { return; }
+  const ready = w => { if (w && navigator.serviceWorker.controller) { UPD = w; $('#upd').hidden = false; } };
+  ready(reg.waiting);
+  reg.addEventListener('updatefound', () => { const w = reg.installing; if (w) w.addEventListener('statechange', () => { if (w.state === 'installed') ready(reg.waiting); }); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (UPD_GO) { UPD_GO = false; setTimeout(() => location.reload(), 50); } });
+  const check = () => { if (Date.now() - updAt < 1800e3) return; updAt = Date.now(); reg.update().catch(() => {}); };
+  check(); setInterval(check, 3600e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+}
+async function updDlg() {
+  if (!UPD) return;
+  const cur = await swAsk(navigator.serviceWorker.controller, { t: 'ver' }), info = await swAsk(UPD, { t: 'info', cur: cur && cur.v });
+  if (!info || !Array.isArray(info.notes)) return toast('Could not read the update. Try again in a moment.');
+  const v = s => esc(String(s || '').replace(/^cv-/, ''));
+  const d = modal(`<h2>Update to version ${v(info.v)}</h2><p class="muted">You are using version ${cur ? v(cur.v) : '(older)'}.</p>
+    <h3>What it changes</h3><ul class="rep">${info.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+    ${Array.isArray(info.files) ? `<h3>App files that differ</h3><p class="muted">${info.files.length ? info.files.map(esc).join(', ') : 'None'}. Found by comparing the downloaded files with the ones in use.</p>` : ''}
+    <p class="muted">${K ? 'Your vault locks while the app restarts. Chats, files and settings stay as they are.' : 'The app restarts. Your vault stays as it is.'}</p>
+    <div class="acts"><button class="btn" data-x>Later</button><button class="btn pri" id="updGo">Update now</button></div>`);
+  d.querySelector('[data-x]').onclick = closeModal;
+  $('#updGo').onclick = async () => {
+    if (JOB) return toast('Wait for the import to finish first.');
+    closeModal(); if (K) { clearTimeout(saveT); try { await persist(); } catch { } }
+    await sleep(400); // closing the dialog steps the history back; a reload during that step is dropped
+    UPD_GO = true; UPD.postMessage({ t: 'apply' });
+    setTimeout(() => location.reload(), 5000);
+  };
+}
+
+/* ---------- the phone's back button steps back inside the app ---------- */
+// While anything is open (a chat on a phone, info, media, a dialog...) one extra history entry is kept.
+// Back removes it and closes the top thing; on the chat list there is none, so Back leaves the app.
+const narrow = () => matchMedia('(max-width:760px)').matches;
+let BK = false, BKskip = false;
+function deep() {
+  if (!$('#modal').hidden) return true;
+  if ($('#main').hidden) return false;
+  return UI.sel >= 0 || !$('#findBar').hidden || !$('#dateBar').hidden || !!UI.info || !$('#gal').hidden || (narrow() ? $('#main').classList.contains('open') : !!UI.chat);
+}
+function syncBack() {
+  const d = deep();
+  if (d && !BK) { history.pushState({ cv: 1 }, ''); BK = true; }
+  else if (!d && BK && history.state && history.state.cv) { BK = false; BKskip = true; history.back(); }
+}
+const syncSoon = () => setTimeout(syncBack, 0);
+function stepBack() {
+  if (!$('#modal').hidden) { dismiss(); return; }
+  if (!$('#veil').hidden) return veil(false);
+  if (UI.sel >= 0) return select(-1);
+  if (!$('#findBar').hidden || !$('#dateBar').hidden) return closeBars(true);
+  if (UI.info) { if (UI.ipage) { UI.ipage = null; UI.gridN = 300; renderInfo(); } else { UI.info = false; $('#info').hidden = true; } return; }
+  if (!$('#gal').hidden) return closeGal();
+  if (UI.chat) { if (narrow()) { $('#main').classList.remove('open'); select(-1); closeBars(); } else closeChat(); }
+}
+function backSetup() {
+  if (history.state && history.state.cv) history.replaceState(null, '');
+  addEventListener('popstate', () => { if (BKskip) { BKskip = false; return; } if (!BK) return; BK = false; stepBack(); syncSoon(); });
+  document.addEventListener('click', syncSoon); document.addEventListener('keydown', syncSoon);
+}
+
+/* ---------- show / hide passphrase ---------- */
+function eyes(root = document) {
+  for (const inp of root.querySelectorAll('input[type=password]:not([data-eye])')) {
+    inp.dataset.eye = '1'; inp.spellcheck = false; inp.setAttribute('autocapitalize', 'off'); inp.setAttribute('autocorrect', 'off');
+    const w = document.createElement('span'); w.className = 'pw'; inp.replaceWith(w); w.append(inp);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ib eye'; b.setAttribute('aria-label', 'Show passphrase'); b.innerHTML = ic('eye'); w.append(b);
+    b.addEventListener('click', e => {
+      e.preventDefault(); e.stopPropagation(); const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password'; b.innerHTML = ic(show ? 'eyeoff' : 'eye'); b.setAttribute('aria-label', show ? 'Hide passphrase' : 'Show passphrase'); inp.focus();
+    });
+  }
+}
+function hidePass() { for (const inp of $$('input[data-eye]')) if (inp.type !== 'password') { inp.type = 'password'; const b = inp.nextElementSibling; if (b) { b.innerHTML = ic('eye'); b.setAttribute('aria-label', 'Show passphrase'); } } }
+
+/* ---------- opening documents inside the app ---------- */
+// Everything is read on this device. Text is shown as text, never run as a page; Office files are read from their XML.
+const TEXTX = new Set(['txt', 'csv', 'tsv', 'json', 'log', 'md', 'xml', 'html', 'htm', 'js', 'css', 'py', 'java', 'c', 'cpp', 'h', 'cs', 'kt', 'ts', 'sql', 'ini', 'cfg', 'conf', 'yml', 'yaml', 'srt', 'vtt', 'ics', 'vcf', 'rtf', 'tex', 'bat', 'sh', 'ps1', 'properties', 'gradle', 'svg']);
+const OFFX = new Set(['docx', 'odt', 'xlsx', 'ods', 'pptx', 'odp']);
+const XLIM = 40 * 1048576;
+function canView(x) { if (!x) return false; const e = ext(x.n), t = x.t || ''; return /^(image|video|audio)\//.test(t) || TEXTX.has(e) || OFFX.has(e) || e === 'zip' || e === 'epub' || e === 'pdf'; }
+function decodeText(buf) {
+  const u = new Uint8Array(buf);
+  if (u[0] === 0xff && u[1] === 0xfe) return new TextDecoder('utf-16le').decode(u.subarray(2));
+  if (u[0] === 0xfe && u[1] === 0xff) return new TextDecoder('utf-16be').decode(u.subarray(2));
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(u); } catch { return new TextDecoder('windows-1252').decode(u); }
+}
+function textView(buf, e, cut) {
+  let s = decodeText(buf);
+  if (e === 'json') try { s = JSON.stringify(JSON.parse(s), null, 2); } catch { }
+  if (e === 'rtf') s = s.replace(/\\par[d]?\s?/g, '\n').replace(/\{\\\*[^{}]*\}/g, '').replace(/\\'[0-9a-f]{2}/gi, '').replace(/\\[a-z]+-?\d* ?/gi, '').replace(/[{}]/g, '');
+  if (e === 'csv' || e === 'tsv') {
+    const sep = e === 'tsv' ? '\t' : (s.split('\n', 1)[0].split(';').length > s.split('\n', 1)[0].split(',').length ? ';' : ','), rows = [];
+    let row = [], cell = '', q = false;
+    for (let i = 0; i < s.length && rows.length < 2000; i++) { const ch = s[i]; if (q) { if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; } else if (ch === '"') q = true; else if (ch === sep) { row.push(cell); cell = ''; } else if (ch === '\n') { row.push(cell.replace(/\r$/, '')); rows.push(row); row = []; cell = ''; } else cell += ch; }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return tableHTML(rows) + (cut || rows.length >= 2000 ? '<p class="muted">Only the start is shown. Save the file to see all of it.</p>' : '');
+  }
+  return `<pre class="txtv">${esc(s)}</pre>${cut ? '<p class="muted">Only the first 2 MB are shown. Save the file to see all of it.</p>' : ''}`;
+}
+function tableHTML(rows) {
+  const w = Math.min(60, Math.max(0, ...rows.map(r => r.length)));
+  return `<div class="xt"><table>${rows.map(r => `<tr>${Array.from({ length: w }, (_, i) => `<td>${esc(r[i] == null ? '' : String(r[i]).slice(0, 500))}</td>`).join('')}</tr>`).join('')}</table></div>`;
+}
+async function zipXML(z, name) {
+  const e = z.entries.find(x => x.name === name); if (!e) return null;
+  if ((e.usize || 0) > XLIM) throw new Error('This document is too big to show here. Use Save.');
+  return new DOMParser().parseFromString(td.decode(await zipBytes(z, e)), 'application/xml');
+}
+const byTag = (n, tag) => [...n.getElementsByTagNameNS('*', tag)];
+const numSort = (a, b) => (+(/(\d+)\.xml$/.exec(a.name) || [0, 0])[1]) - (+(/(\d+)\.xml$/.exec(b.name) || [0, 0])[1]);
+async function officeView(blob, e) {
+  const z = await zipOpen(blob);
+  if (e === 'docx') {
+    const doc = await zipXML(z, 'word/document.xml'); if (!doc) throw new Error('This Word file could not be read.');
+    const out = [];
+    for (const p of byTag(doc, 'p')) {
+      let s = ''; const walk = n => { for (const k of n.childNodes) { if (k.nodeType !== 1) continue; const l = k.localName; if (l === 't') s += k.textContent; else if (l === 'tab') s += '\t'; else if (l === 'br' || l === 'cr') s += '\n'; else if (l !== 'p') walk(k); } };
+      walk(p); const st = byTag(p, 'pStyle')[0], h = st && /^(heading|title)/i.test(st.getAttribute('w:val') || st.getAttributeNS(st.namespaceURI, 'val') || '');
+      out.push(h ? `<h3>${esc(s)}</h3>` : s ? `<p>${esc(s)}</p>` : '<p class="sp"></p>');
+      if (out.length > 20000) break;
+    }
+    return `<div class="docx">${out.join('')}</div>`;
+  }
+  if (e === 'odt' || e === 'odp') {
+    const doc = await zipXML(z, 'content.xml'); if (!doc) throw new Error('This file could not be read.');
+    if (e === 'odp') return byTag(doc, 'page').map((pg, i) => `<h3>Slide ${i + 1}</h3>${byTag(pg, 'p').map(p => `<p>${esc(p.textContent)}</p>`).join('')}`).join('') || '<p class="muted">No text in this file.</p>';
+    return `<div class="docx">${byTag(doc, '*').filter(n => n.localName === 'p' || n.localName === 'h').slice(0, 20000).map(n => n.localName === 'h' ? `<h3>${esc(n.textContent)}</h3>` : `<p>${esc(n.textContent)}</p>`).join('')}</div>`;
+  }
+  if (e === 'pptx') {
+    const sl = z.entries.filter(x => /^ppt\/slides\/slide\d+\.xml$/.test(x.name)).sort(numSort); let h = '';
+    for (const [i, s] of sl.entries()) { const doc = await zipXML(z, s.name); h += `<h3>Slide ${i + 1}</h3>` + byTag(doc, 'p').map(p => byTag(p, 't').map(t => t.textContent).join('')).filter(Boolean).map(t => `<p>${esc(t)}</p>`).join(''); }
+    return h || '<p class="muted">No slides found.</p>';
+  }
+  if (e === 'xlsx') {
+    const ss = await zipXML(z, 'xl/sharedStrings.xml'), strs = ss ? byTag(ss, 'si').map(si => byTag(si, 't').map(t => t.textContent).join('')) : [];
+    const wb = await zipXML(z, 'xl/workbook.xml'), names = wb ? byTag(wb, 'sheet').map(s => s.getAttribute('name')) : [];
+    const sheets = z.entries.filter(x => /^xl\/worksheets\/sheet\d+\.xml$/.test(x.name)).sort(numSort).slice(0, 12); let h = '';
+    const col = r => { let n = 0; for (const ch of /^[A-Z]+/.exec(r || 'A')[0]) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+    for (const [i, s] of sheets.entries()) {
+      const doc = await zipXML(z, s.name), rows = [];
+      for (const r of byTag(doc, 'row').slice(0, 1000)) { const row = []; for (const c of byTag(r, 'c')) { const k = col(c.getAttribute('r')), t = c.getAttribute('t'), v = byTag(c, 'v')[0]; if (k > 59) continue; row[k] = t === 's' ? strs[+(v && v.textContent)] : t === 'inlineStr' ? byTag(c, 't').map(x => x.textContent).join('') : t === 'b' ? (v && v.textContent === '1' ? 'TRUE' : 'FALSE') : v ? v.textContent : ''; } rows.push(row); }
+      h += `<h3>${esc(names[i] || 'Sheet ' + (i + 1))}</h3>` + (rows.length ? tableHTML(rows) : '<p class="muted">Empty</p>');
+    }
+    return h || '<p class="muted">No sheets found.</p>';
+  }
+  if (e === 'ods') {
+    const doc = await zipXML(z, 'content.xml'); if (!doc) throw new Error('This file could not be read.'); let h = '';
+    for (const tb of byTag(doc, 'table').slice(0, 12)) {
+      const rows = byTag(tb, 'table-row').slice(0, 1000).map(r => { const row = []; for (const c of byTag(r, 'table-cell')) { const rep = Math.min(+(c.getAttribute('table:number-columns-repeated') || 1), 60 - row.length); for (let k = 0; k < rep; k++) row.push(c.textContent); if (row.length >= 60) break; } while (row.length && !row[row.length - 1]) row.pop(); return row; });
+      while (rows.length && !rows[rows.length - 1].length) rows.pop();
+      h += `<h3>${esc(tb.getAttribute('table:name') || 'Sheet')}</h3>` + (rows.length ? tableHTML(rows) : '<p class="muted">Empty</p>');
+    }
+    return h || '<p class="muted">No sheets found.</p>';
+  }
+  throw new Error('This file type cannot be shown here.');
+}
+async function zipList(blob) {
+  const z = await zipOpen(blob), list = z.entries.filter(x => !x.name.endsWith('/'));
+  return `<p class="muted">${nf(list.length)} files inside</p><ul class="zl">${list.slice(0, 3000).map(x => `<li><span>${esc(x.name)}</span><small>${size(x.usize || 0)}</small></li>`).join('')}</ul>`;
+}
+async function viewDoc(id) {
+  const x = S.media[id]; if (!x) return; const e = ext(x.n), t = x.t || '';
+  if (/^(image|video)\//.test(t) && !/heic|heif/.test(t)) return viewMedia(id, null);
+  const refs = refsOf(id), where = refs.length ? ` · ${esc(refs[0][0].title)}` : ' · not linked';
+  const d = modal(`<div class="lbh"><span class="grow"><b>${esc(x.n)}</b><small>${esc((e || 'file').toUpperCase())} · ${size(x.z)}${where}</small></span>${refs.length ? `<button class="btn sm" data-dv="go">Show in chat</button>` : ''}<button class="btn sm" data-dv="save">Save</button><button class="ib" data-dv="del" title="Delete from vault" aria-label="Delete from vault">${ic('trash')}</button><button class="ib" data-dv="x" aria-label="Close">${ic('close')}</button></div><div class="docv" id="docv"><div class="prog"><i class="ind"></i></div></div>`, { wide: true });
+  d.classList.add('docd');
+  d.onclick = ev => { const b = ev.target.closest('[data-dv]'); if (!b) return; const a = b.dataset.dv;
+    if (a === 'x') closeModal(); else if (a === 'save') saveMedia(id); else if (a === 'del') delFileDlg(id);
+    else if (a === 'go') { const [c, i] = refs[0]; closeModal(); UI.info = false; $('#info').hidden = true; openChat(c, i); } };
+  let html;
+  try {
+    const big = x.z > XLIM;
+    if (/^audio\//.test(t)) html = `<audio controls autoplay src="${esc(await mediaURL(id))}"></audio>`;
+    else if (e === 'pdf') html = await pdfView(id, x);
+    else if (TEXTX.has(e)) { if (e === 'svg') html = `<img class="svgv" alt="" src="${esc(await mediaURL(id))}">`; else { const b = await mediaBlob(id); html = textView(await b.slice(0, 2 * 1048576).arrayBuffer(), e, b.size > 2 * 1048576); } }
+    else if (big) throw new Error('This file is too big to show here. Use Save.');
+    else if (OFFX.has(e)) html = await officeView(await mediaBlob(id), e);
+    else if (e === 'zip' || e === 'epub') html = await zipList(await mediaBlob(id));
+    else throw new Error('This kind of file cannot be shown inside the app. Use Save to open it with another app.');
+  } catch (er) { html = `<p class="muted">${esc(er.message || 'This file could not be read.')}</p>`; }
+  if ($('#modal').firstElementChild === d) $('#docv').innerHTML = html;
+}
+// PDFs open in the browser's own viewer in a new tab, from memory. Nothing is written to disk by the app.
+async function pdfView(id, x) {
+  return `<div class="pdfo">${ic('file')}<p>PDFs open in your browser's own PDF viewer, in a new tab.</p><button class="btn pri" data-pdf="${id}">Open the PDF</button><p class="muted">${coarse ? 'On some phones the browser saves a copy to Downloads instead of showing it. Delete that copy when you are done.' : 'Close that tab when you are done.'}</p></div>`;
+}
+async function openPdf(id) {
+  const b = await mediaBlob(id).catch(() => null); if (!b) return toast('Could not read the file.');
+  const u = URL.createObjectURL(b.slice(0, b.size, 'application/pdf')), w = window.open(u, '_blank');
+  if (!w) toast('The browser blocked the new tab. Allow pop-ups for this site, or use Save.');
+  setTimeout(() => URL.revokeObjectURL(u), 120000);
+}
+
+/* ---------- deleting from the vault ---------- */
+function refsOf(id) { const out = []; for (const c of S.chats) c.msgs.forEach((m, i) => { if (m.m === id) out.push([c, i]); }); return out; }
+// removes files everywhere in the vault; they are remembered so the same import does not add them again
+async function delFiles(ids) {
+  ids = [...new Set(ids)].filter(id => S.media[id]); if (!ids.length) return 0;
+  const set = new Set(ids), gone = S.settings.gone || (S.settings.gone = []);
+  for (const c of S.chats) {
+    let ch = false;
+    for (const m of c.msgs) if (m.m && set.has(m.m)) { delete m.m; delete m.d; ch = true; }
+    if (c.files && c.files.some(x => set.has(x))) { c.files = c.files.filter(x => !set.has(x)); ch = true; }
+    if (ch) markDirty(c);
+  }
+  const items = ids.map(id => [id, S.media[id].z || 0]);
+  for (const id of ids) {
+    const x = S.media[id]; if (x.src && !gone.includes(x.src)) gone.push(x.src); delete S.media[id];
+    const u = URLS.get(id); if (u) { URL.revokeObjectURL(u.u); urlBytes -= u.z; URLS.delete(id); }
+    const th = THUMBS.get(id); if (th) { URL.revokeObjectURL(th); THUMBS.delete(id); }
+  }
+  markMeta(); markDirty(); rebuildPool();
+  clearTimeout(saveT); await persist(); await Vault.delFiles(items);
+  return ids.length;
+}
+function redraw() { renderList(); if (UI.chat && S.chats.includes(UI.chat)) { keepScroll(renderMsgs); if (UI.info) renderInfo($('#info .ibody') && $('#info .ibody').scrollTop); } if (!$('#gal').hidden) renderGallery($('#gal .gbody') && $('#gal .gbody').scrollTop); }
+async function delFileDlg(id) {
+  const x = S.media[id]; if (!x) return; const refs = refsOf(id);
+  const ok = await ask({ title: 'Delete this file from the vault?', body: `<b>${esc(x.n)}</b>, ${size(x.z)}. ${refs.length ? (refs.length === 1 ? 'Its message stays, without the file. ' : `The ${nf(refs.length)} messages that show it stay, without the file. `) : ''}Adding the same folder again later does not bring it back. Your original file is not changed.`, ok: 'Delete', danger: true });
+  if (!ok) return;
+  try { await delFiles([id]); } catch (e) { return toast('Could not delete: ' + e.message); }
+  redraw(); toast('Deleted from the vault.');
+}
+async function delMsgDlg() {
+  const c = UI.chat, i = UI.sel; if (!c || i < 0) return; const m = c.msgs[i], x = m.m && S.media[m.m];
+  if (c.msgs.length < 2) return toast('This is the only message. Delete the chat instead, from its info.');
+  const shared = x ? refsOf(m.m).length > 1 : false;
+  const what = x && !shared
+    ? await choose({ title: 'Delete this message?', body: '<p>It is removed from this vault and does not come back when you add the same export again. Your original export is not changed.</p>', options: [['both', `Delete the message and its file (${size(x.z)})`, true], ['msg', 'Delete the message, keep the file in All media'], ['cancel', 'Cancel']] })
+    : (await ask({ title: 'Delete this message?', body: `It is removed from this vault and does not come back when you add the same export again.${shared ? ' Its file stays, because another message shows it too.' : ''} Your original export is not changed.`, ok: 'Delete', danger: true })) ? 'msg' : null;
+  if (!what || what === 'cancel') return;
+  const fid = what === 'both' ? m.m : null;
+  select(-1);
+  (c.gone || (c.gone = [])).push(msgKey(m.t, sname(c, m), m));
+  c.msgs.splice(i, 1); for (const o of c.msgs) delete o._qi; delete c._lc;
+  if (UI.end > c.msgs.length) UI.end = c.msgs.length; if (UI.start >= UI.end) UI.start = Math.max(0, UI.end - WIN);
+  UI.find = null; UI.open = new Set(); markDirty(c); rebuildPool();
+  try { if (fid) await delFiles([fid]); else { clearTimeout(saveT); await persist(); } } catch (e) { toast('Could not save: ' + e.message); }
+  redraw(); toast('Message deleted from the vault.');
+}
+
+/* ---------- the same file stored twice ---------- */
+const hex = u8 => [...u8].map(b => b.toString(16).padStart(2, '0')).join('');
+const HASHMAX = 256 * 1048576;
+async function sha(blob) { return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))); }
+async function hashOf(id) {
+  const x = S.media[id]; if (!x) return null; if (x.h) return x.h; if (!x.z || x.z > HASHMAX) return null;
+  const b = await mediaBlob(id); if (!b) return null; x.h = await sha(b); markMeta(); return x.h;
+}
+async function hashPool(f) {
+  if (f.id) return hashOf(f.id); if (f._h) return f._h; if (!f.size || f.size > HASHMAX || !f.vf) return null;
+  return (f._h = await sha(await f.vf.blob()));
+}
+// is the same content already linked to a message within 20 minutes of this one, in the same chat?
+async function sameNearby(c, m, f) {
+  const L = c.msgs; let lo = 0, hi = L.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (L[mid].t < m.t - 1200) lo = mid + 1; else hi = mid; }
+  const near = [];
+  for (let j = lo; j < L.length && L[j].t <= m.t + 1200; j++) { const o = L[j]; if (o !== m && o.m && S.media[o.m] && S.media[o.m].z === f.size) near.push(o.m); }
+  if (!near.length) return false;
+  const h = await hashPool(f); if (!h) return false;
+  for (const id of near) if ((await hashOf(id)) === h) return true;
+  return false;
+}
+// is a file with the same content already in the vault?
+async function storedCopy(f, bySize) {
+  const same = bySize.get(f.size); if (!same || !same.length) return null;
+  const h = await hashPool(f); if (!h) return null;
+  for (const id of same) if ((await hashOf(id)) === h) return id;
+  return null;
+}
+function sizeIndex() { const m = new Map(); for (const [id, x] of Object.entries(S.media)) if (x.z) (m.get(x.z) || m.set(x.z, []).get(x.z)).push(id); return m; }
+async function dupsDlg() {
+  if (JOB) return toast('Wait for the import to finish first.');
+  const cand = [...sizeIndex().entries()].filter(([z, a]) => a.length > 1 && z <= HASHMAX).map(a => a[1]);
+  const job = startJob('Looking for files stored twice'); job.total = cand.reduce((a, l) => a + l.reduce((s, id) => s + S.media[id].z, 0), 0);
+  const groups = [];
+  try {
+    for (const ids of cand) {
+      const by = new Map();
+      for (const id of ids) { if (job.ctl.signal.aborted) throw new DOMException('Stopped', 'AbortError'); job.say('Comparing files that have the same size…'); const h = await hashOf(id); job.tick(S.media[id].z); if (h) (by.get(h) || by.set(h, []).get(h)).push(id); }
+      for (const g of by.values()) if (g.length > 1) groups.push(g);
+    }
+  } catch (e) { JOB = null; closeModal(); if (e.name !== 'AbortError') toast('Could not compare the files: ' + e.message); return; }
+  JOB = null; closeModal();
+  const refs = new Map(), inFiles = new Set();
+  for (const c of S.chats) { c.msgs.forEach((m, i) => { if (m.m) (refs.get(m.m) || refs.set(m.m, []).get(m.m)).push({ c, i, m, id: m.m }); }); for (const id of c.files || []) inFiles.add(id); }
+  const gap = u => { const f = S.media[u.id]; return f && f.ft != null ? Math.abs(f.ft - u.m.t) : Infinity; };
+  const unlink = [], drop = [];
+  for (const g of groups) {
+    const uses = g.flatMap(id => refs.get(id) || []), byChat = new Map();
+    for (const u of uses) (byChat.get(u.c) || byChat.set(u.c, []).get(u.c)).push(u);
+    for (const list of byChat.values()) {
+      list.sort((a, b) => a.m.t - b.m.t); let run = [];
+      // within 20 minutes in one chat, a second copy linked by a guess (the time the phone saved it) is a wrong link
+      // (a copy saved within a minute of its own message is a real second send and stays)
+      const flush = () => { if (run.length > 1 && run.some(u => u.m.d)) { const keep = run.find(u => !u.m.d) || run.reduce((a, b) => gap(a) <= gap(b) ? a : b); for (const u of run) if (u !== keep && u.m.d && gap(u) > 60) unlink.push(u); } run = []; };
+      for (const u of list) { if (run.length && u.m.t - run[run.length - 1].m.t > 1200) flush(); run.push(u); } flush();
+    }
+    const still = new Set(uses.filter(u => !unlink.includes(u)).map(u => u.id));
+    const keep = g.find(id => still.has(id) || inFiles.has(id)) || g.slice().sort((a, b) => (S.media[a].ft ?? 9e12) - (S.media[b].ft ?? 9e12))[0];
+    for (const id of g) if (id !== keep && !still.has(id) && !inFiles.has(id)) drop.push(id);
+  }
+  const compared = cand.reduce((a, l) => a + l.length, 0);
+  if (!unlink.length && !drop.length) return ask({ title: 'No duplicates found', body: `${nf(compared)} files share their size with another file, and none of them is a second copy that can go. A photo that was really sent more than once keeps every message.`, ok: 'OK', cancel: 'Close' });
+  const freed = drop.reduce((a, id) => a + (S.media[id].z || 0), 0), chats = [...new Set(unlink.map(u => u.c.title))];
+  const ok = await ask({ title: 'Clean up duplicates?', ok: 'Clean up', body: `<ul class="rep">${unlink.length ? `<li><b>${nf(unlink.length)}</b> message${unlink.length > 1 ? 's show' : ' shows'} a second copy of a photo or file that a message a few minutes away already shows. Those links were guessed from the time the phone saved the file, so they are removed and the message gets “Choose a file” again. In: ${esc(chats.slice(0, 8).join(', '))}${chats.length > 8 ? ` and ${chats.length - 8} more` : ''}.</li>` : ''}${drop.length ? `<li><b>${nf(drop.length)}</b> extra cop${drop.length > 1 ? 'ies' : 'y'} of files that are already stored ${drop.length > 1 ? 'are' : 'is'} deleted, ${gb(freed)}. Messages keep their file.</li>` : ''}</ul><p class="muted">A photo that was really sent more than once keeps every message. Your original files are not changed.</p>` });
+  if (!ok) return;
+  for (const u of unlink) { delete u.m.m; delete u.m.d; markDirty(u.c); }
+  try { if (drop.length) await delFiles(drop); else { rebuildPool(); clearTimeout(saveT); await persist(); } } catch (e) { return toast('Could not finish: ' + e.message); }
+  const pl = (n, one, many) => nf(n) + ' ' + (n === 1 ? one : many);
+  redraw(); toast('Cleaned up: ' + [unlink.length && pl(unlink.length, 'wrong link removed', 'wrong links removed'), drop.length && pl(drop.length, 'extra copy deleted', 'extra copies deleted')].filter(Boolean).join(', ') + '.');
+}
+
+/* ---------- fingerprint, face or screen-lock unlock (passkey PRF) ---------- */
+const BIO_OK = !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
+async function bioReady() { if (!BIO_OK) return null; try { return await Vault.bioInfo(); } catch { return null; } }
+const bioDue = b => !!(b.days && Date.now() - b.pw > b.days * 864e5);
+async function prfGet(cred, salt) {
+  const a = await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: cred }], userVerification: 'required', timeout: 120000, extensions: { prf: { eval: { first: salt } } } } });
+  const r = a && a.getClientExtensionResults().prf, out = r && r.results && r.results.first;
+  if (!out) throw new Error('This device did not give the key back, so device unlock does not work here. Use your passphrase.');
+  return new Uint8Array(out);
+}
+async function gateBio() {
+  const b = $('#gBio'); b.hidden = true; if ($('#gUnlock').hidden) return;
+  const info = await bioReady(); if (!info || $('#gUnlock').hidden) return;
+  const due = bioDue(info); b.hidden = false; b.disabled = due;
+  b.lastElementChild.textContent = due ? `Enter your passphrase: it is asked every ${info.days} days` : 'Unlock with fingerprint or screen lock';
+}
+async function bioUnlock() {
+  const info = await bioReady(); if (!info || bioDue(info) || K) return;
+  const b = $('#gBio'); b.disabled = true; $('#gErr').textContent = '';
+  try {
+    if (!(await takeLock())) throw new Error(OTHER_TAB);
+    try { const prf = await prfGet(unb64(info.cred), unb64(info.salt)); await Vault.bioUnlock(prf); }
+    catch (e) { freeLock(); throw e && e.name === 'NotAllowedError' ? new Error('Device unlock was cancelled or timed out.') : e; }
+    $('#gProgT').textContent = 'Opening your chats…';
+    await afterOpen(kdfBar($('#gProg')));
+  } catch (e) { $('#gErr').textContent = e.message; $('#gProg').hidden = true; $('#gProgT').textContent = ''; }
+  finally { b.disabled = false; }
+}
+async function bioDlg() {
+  if (!BIO_OK) return ask({ title: 'Not available here', body: 'This browser cannot use passkeys, so only the passphrase works.', ok: 'OK', cancel: 'Close' });
+  const info = await bioReady();
+  if (info) {
+    const r = await choose({ title: 'Fingerprint or screen-lock unlock', body: `<p>On for this device since ${esc(new Date(info.at).toLocaleDateString())}. ${info.days ? `Your passphrase is asked every ${info.days} days.` : 'Your passphrase is not asked again while this is on.'}</p>`, options: [['off', 'Turn off on this device', true], ['cancel', 'Close']] });
+    if (r === 'off') { await Vault.bioRemove(); toast('Turned off. You can also delete the “Chat Vault” passkey from your password manager.'); }
+    return;
+  }
+  const d = modal(`<h2>Unlock with fingerprint or screen lock</h2>
+    <p>This device keeps a passkey for Chat Vault. When you unlock, the device checks your fingerprint, face or screen lock, and only then gives back the secret that opens the vault. Your passphrase is not stored and keeps working.</p>
+    <p class="muted">Anyone who knows this device's PIN, pattern or password can use this too, because devices accept the screen lock in place of a fingerprint. It is set up on this device only and is not part of backups.</p>
+    <label class="fld"><span>Ask for the passphrase again</span><select id="bDays"><option value="7" selected>Every 7 days (recommended)</option><option value="30">Every 30 days</option><option value="0">Never</option></select></label>
+    <div class="acts"><button class="btn" data-x>Cancel</button><button class="btn pri" id="bGo">Continue</button></div>`);
+  d.querySelector('[data-x]').onclick = closeModal;
+  $('#bGo').onclick = async () => {
+    const days = +$('#bDays').value; closeModal();
+    let err = '', pass;
+    for (;;) { const r = await passModal({ mode: 'current', err }); if (!r) return; progress('Checking your passphrase…', 0); const ok = await Vault.verify(r.pass, f => progress('Checking your passphrase…', f)).catch(() => false); closeModal(); if (ok) { pass = r.pass; break; } err = 'That passphrase is not right.'; }
+    const salt = crypto.getRandomValues(new Uint8Array(32));
+    let cred, prf;
+    try {
+      const c = await navigator.credentials.create({ publicKey: { rp: { name: 'Chat Vault' }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'Chat Vault', displayName: 'Chat Vault' }, challenge: crypto.getRandomValues(new Uint8Array(32)), pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'preferred', userVerification: 'required' }, attestation: 'none', timeout: 120000, extensions: { prf: { eval: { first: salt } } } } });
+      const ex = c.getClientExtensionResults().prf;
+      if (!ex || ex.enabled === false) throw new Error('This device made a passkey but cannot use it to unlock the vault. Only the passphrase works here. You can delete the “Chat Vault” passkey from your password manager.');
+      cred = new Uint8Array(c.rawId);
+      prf = ex.results && ex.results.first ? new Uint8Array(ex.results.first) : await prfGet(cred, salt);
+    } catch (e) { return toast(e && e.name === 'NotAllowedError' ? 'Cancelled.' : e.message); }
+    progress('Setting it up…', 0);
+    try { await Vault.bioEnroll(pass, cred, salt, prf, days, f => progress('Setting it up…', f)); closeModal(); toast('Done. Next time, unlock with your fingerprint or screen lock.'); }
+    catch (e) { closeModal(); toast(e.message); }
+  };
+}
 
 /* ---------- actions & events ---------- */
 let INSTALL = null;
@@ -1534,6 +1962,12 @@ async function act(a) {
     case 'rename': return rename();
     case 'hide': return toggleHide();
     case 'merge': return mergeDlg();
+    case 'theirs': return theirsDlg();
+    case 'sel-del': return delMsgDlg();
+    case 'upd': return updDlg();
+    case 'dups': closeModal(); return dupsDlg();
+    case 'bio': closeModal(); return bioDlg();
+    case 'g-bio': return bioUnlock();
     case 'delete': return delChat();
     case 'g-restore': case 'm-restore': closeModal(); $('#inRestore').click(); return;
     case 'g-legacy': $('#inLegacy').click(); return;
@@ -1563,6 +1997,8 @@ function bind() {
     const it = t.closest('[data-c]'); if (it) { const c = S.chats.find(x => x.id === it.dataset.c); if (c) openChat(c); return; }
     const r = t.closest('[data-r]'); if (r) { const [id, i] = r.dataset.r.split(':'), c = S.chats.find(x => x.id === id); if (c) openResult(c, +i); return; }
     const v = t.closest('[data-view]'); if (v) { viewMedia(v.dataset.view, v.dataset.vc); return; }
+    const dv = t.closest('[data-doc]'); if (dv) { viewDoc(dv.dataset.doc); return; }
+    const pdf = t.closest('[data-pdf]'); if (pdf) { openPdf(pdf.dataset.pdf); return; }
     const op = t.closest('[data-open]'); if (op) { saveMedia(op.dataset.open); return; }
     const pk = t.closest('[data-pick]'); if (pk) { pickDlg(+pk.dataset.pick); return; }
     const q = t.closest('.quote.link'); if (q) { jumpTo(+q.dataset.q); return; }
@@ -1586,10 +2022,11 @@ function bind() {
   $('#inFiles').onchange = e => { const l = [...e.target.files].map(f => ({ file: f, path: f.name })); e.target.value = ''; closeModal(); handleFiles(l); };
   $('#inDir').onchange = e => { const l = [...e.target.files].map(f => ({ file: f, path: f.webkitRelativePath || f.name })); e.target.value = ''; closeModal(); handleFiles(l); };
   $('#inRestore').onchange = e => { const l = [...e.target.files]; e.target.value = ''; if (l.length) restoreDlg(l); };
+  $('#inTheirs').onchange = e => { const t = e.target, l = [...t.files].map(f => ({ file: f, path: f.name })), cid = t.dataset.c; t.value = ''; delete t.dataset.c; if (l.length && cid) handleFiles(l, { into: cid }); };
   $('#inLegacy').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) legacyDlg(f); };
   const busyBtn = (b, on, label) => { b.disabled = on; b.textContent = label; };
   $('#gForm').onsubmit = async e => {
-    e.preventDefault(); const p = $('#gPass').value; if (!cleanPass(p)) return;
+    e.preventDefault(); const p = $('#gPass').value; if (!cleanPass(p)) return; hidePass();
     const b = $('#gGo'); busyBtn(b, true, 'Unlocking…'); $('#gErr').textContent = ''; $('#gProgT').textContent = 'Checking your passphrase…';
     try { await gateUnlock(p); $('#gPass').value = ''; }
     catch (err) { $('#gErr').textContent = err.message; $('#gProg').hidden = true; $('#gProgT').textContent = ''; $('#gPass').select(); }
@@ -1627,7 +2064,7 @@ async function init() {
   bind();
   const need = [window.crypto && crypto.subtle, typeof DecompressionStream !== 'undefined', typeof CompressionStream !== 'undefined', window.indexedDB, window.Worker];
   if (need.some(x => !x)) { showGate('create'); $('#gTitle').textContent = 'This browser is too old for Chat Vault'; $('#gSub').textContent = 'Please open it in an up-to-date Chrome, Edge, Brave, Firefox or Safari.'; $('#gCreate').hidden = true; return; }
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});
+  swSetup(); backSetup(); eyes();
   showGate((await Vault.head()) ? 'unlock' : 'create');
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__cv = { get S() { return S; }, get K() { return K; }, get F() { return F; }, get UI() { return UI; }, get POOL() { return POOL; }, get JOB() { return JOB; }, Vault, persist, loadAll, handleFiles, buildChat, zipOpen, rebuildPool, lock };
 }
