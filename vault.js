@@ -7,6 +7,7 @@
 
    Storage (IndexedDB "chat-vault-2")
      head  'h'          plaintext: format, vault id, KDF parameters and salt, wrapped master key
+     head  'bio'        optional, this device only: passkey id, PRF salt, master key wrapped with a key from the passkey's PRF output
      rec   <name>       {iv, ct}  gzip(JSON), AAD "cv2|r|<name>"
      blob  <id>|<i>     {iv, ct}  file chunk i of n (1 MiB, last one zero-padded to 4 KiB), AAD "cv2|b|<id>|<i>|<n>"
      blob  t|<id>       {iv, ct}  thumbnail, AAD "cv2|t|<id>"
@@ -75,6 +76,12 @@
     return { rec: await k('cv2 records'), file: await k('cv2 files') };
   }
 
+  async function bioKey(prf, id) {
+    if (!(prf instanceof Uint8Array) || prf.length < 32) throw new Error('The device did not return a key.');
+    const base = await crypto.subtle.importKey('raw', prf, 'HKDF', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: unb64(id), info: te.encode('cv2 device unlock') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+
   // ---------- state ----------
   let K = null, HEAD = null;
   const need = () => { if (!K) throw new Error('The vault is locked.'); };
@@ -114,6 +121,40 @@
       head.wrap = await wrap(await kekFrom(newPass, head, onProgress), head.id, mk); mk.fill(0);
       await tx(['head'], 'readwrite', t => t.objectStore('head').put(head, 'h')); HEAD = head;
     },
+
+    // ---------- optional device unlock (fingerprint, face or screen lock through a passkey) ----------
+    // The passkey's PRF output is a secret that only the authenticator can produce, after it has checked the user.
+    // It wraps the same master key a second time. This wrap is stored on this device only ('head' / 'bio')
+    // and is never part of a backup; the passphrase keeps working everywhere.
+    async bioInfo() {
+      const [h, b] = await Promise.all([this.head(), get('head', 'bio').catch(() => null)]);
+      return h && b && b.id === h.id ? { cred: b.cred, salt: b.salt, at: b.at, pw: b.pw || 0, days: b.days || 0 } : null;
+    },
+    async bioEnroll(pass, cred, salt, prf, days, onProgress) {
+      need(); const mk = await unwrap(await kekFrom(pass, HEAD, onProgress), HEAD);
+      if (!mk) { prf.fill(0); throw new Error('That passphrase is not right.'); }
+      try {
+        const key = await bioKey(prf, HEAD.id), iv = rand(12), aad = te.encode('cv2|bio|' + HEAD.id + '|' + b64(cred));
+        const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, key, mk));
+        const rec = { id: HEAD.id, cred: b64(cred), salt: b64(salt), wrap: { iv: b64(iv), ct: b64(ct) }, at: new Date().toISOString(), pw: Date.now(), days: days | 0 };
+        await tx(['head'], 'readwrite', t => t.objectStore('head').put(rec, 'bio'));
+      } finally { mk.fill(0); prf.fill(0); }
+    },
+    async bioUnlock(prf) {
+      const head = await this.head(), b = await get('head', 'bio').catch(() => null);
+      if (!head || !b || b.id !== head.id) { prf.fill(0); throw new Error('Device unlock is not set up for this vault.'); }
+      let mk;
+      try {
+        const key = await bioKey(prf, head.id);
+        mk = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(b.wrap.iv), additionalData: te.encode('cv2|bio|' + head.id + '|' + b.cred) }, key, unb64(b.wrap.ct)));
+      } catch (_) { throw new Error('Device unlock did not work. Use your passphrase.'); }
+      finally { prf.fill(0); }
+      K = await subkeys(mk, head.id); HEAD = head;
+    },
+    async bioRemove() { await tx(['head'], 'readwrite', t => t.objectStore('head').delete('bio')); },
+    // remembers when the passphrase was last used, for the "ask again after some days" rule
+    async bioPassUsed() { const b = await get('head', 'bio').catch(() => null); if (b && HEAD && b.id === HEAD.id) { b.pw = Date.now(); await tx(['head'], 'readwrite', t => t.objectStore('head').put(b, 'bio')); } },
+
     lock() { K = null; HEAD = null; if (worker) { worker.terminate(); worker = null; waits.clear(); } },
     async destroy() {
       this.lock(); const d = await db().catch(() => null); if (d) d.close(); dbP = null;
