@@ -25,8 +25,9 @@
         <h1 id="gTitle">Your chats are locked</h1>
         <p class="g-lede" id="gSub"></p>
         <div id="gUnlock" class="unlock" hidden>
-          <form id="gForm"><input type="password" id="gPass" placeholder="Passphrase" autocomplete="current-password" aria-label="Passphrase"><button class="btn pri" id="gGo">Unlock</button></form>
           <button class="btn bio" id="gBio" data-act="g-bio" hidden><span data-ic="finger"></span><span>Unlock with fingerprint or screen lock</span></button>
+          <p class="g-or" id="gOr" hidden>or use your passphrase</p>
+          <form id="gForm"><input type="password" id="gPass" placeholder="Passphrase" autocomplete="current-password" aria-label="Passphrase"><button class="btn pri" id="gGo">Unlock</button></form>
           <div class="gprog"><div class="prog" id="gProg" hidden><i></i></div><p id="gProgT"></p></div>
           <p class="err" id="gErr" role="alert"></p>
           <div class="g-links"><button class="linkbtn" data-act="g-restore">Restore a backup instead</button><button class="linkbtn dan" data-act="g-erase">Erase the vault on this device</button></div>

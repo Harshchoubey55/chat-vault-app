@@ -1393,14 +1393,14 @@ function wipe() {
   clearTimeout(saveT); dropURLs();
   S = blank(); K = false; F.dirty.clear(); F.meta = false; F.state = false; applyTheme('system');
   POOL.files = []; POOL.byName.clear(); POOL.byDay.clear(); POOL.used.clear(); POOL.seen.clear();
-  Object.assign(UI, { chat: null, info: false, showHidden: false, sel: -1, find: null, q: '', archived: false, tab: 'media', open: new Set(), ipage: null, gridN: 300, gtab: 'image', galChat: '', galLink: 'all' });
+  Object.assign(UI, { chat: null, info: false, showHidden: false, sel: -1, find: null, q: '', archived: false, tab: 'media', open: new Set(), ipage: null, gridN: 300, gtab: 'image', galChat: '', galLink: 'all', gsel: null });
   $('#gal').hidden = true; $('#gal').innerHTML = ''; GAL.vis = [];
   $('#q').value = ''; $('#list').innerHTML = ''; $('#msgs').innerHTML = ''; $('#info').hidden = true; $('#info').innerHTML = ''; $('#selBar').hidden = true;
   $('#chat').hidden = true; $('#empty').hidden = false; $('#main').classList.remove('open'); closeBars(); closeModal(); veil(false);
 }
 let locking = false;
-async function lock() {
-  if (!K || locking) return; locking = true;
+async function lock(why = 'manual') {
+  if (!K || locking) return; locking = true; gateWhy = why;
   try {
     if (JOB) { JOB.ctl.abort(); for (let i = 0; JOB && i < 100; i++) await sleep(100); }
     clearTimeout(saveT); try { await persist(); } catch { }
@@ -1521,7 +1521,7 @@ function showGate(mode) {
   for (const id of ['#gProg', '#gcProg']) { $(id).hidden = true; $(id).firstElementChild.style.width = '0%'; }
   $('#gProgT').textContent = ''; hidePass(); gateBio();
   $('#gTitle').textContent = u ? 'Your chats are locked' : 'Create your vault';
-  $('#gSub').textContent = u ? 'Enter your passphrase to open them.' : 'Choose a passphrase. Your chats and media are encrypted with it on this device, and nothing can open them without it. If you forget it, no one can recover them.';
+  $('#gSub').textContent = u ? UNLOCK_SUB : 'Choose a passphrase. Your chats and media are encrypted with it on this device, and nothing can open them without it. If you forget it, no one can recover them.';
   setTimeout(() => (u ? $('#gPass') : $('#gcP1')).focus(), 60);
 }
 function enterApp() {
@@ -1866,22 +1866,43 @@ async function prfGet(cred, salt) {
   if (!out) throw new Error('This device did not give the key back, so device unlock does not work here. Use your passphrase.');
   return new Uint8Array(out);
 }
+// On a computer the fingerprint prompt opens by itself: when the app starts, when you come back to its window,
+// or when the mouse moves after the vault locked itself for inactivity. Not right after you lock it yourself.
+let gateWhy = 'start', bioArm = null;
+const UNLOCK_SUB = 'Enter your passphrase to open them.';
 async function gateBio() {
-  const b = $('#gBio'); b.hidden = true; if ($('#gUnlock').hidden) return;
-  const info = await bioReady(); if (!info || $('#gUnlock').hidden) return;
-  const due = bioDue(info); b.hidden = false; b.disabled = due;
+  const b = $('#gBio'), or = $('#gOr'); b.hidden = true; or.hidden = true; bioArm = null;
+  const why = gateWhy; gateWhy = 'manual';
+  if ($('#gUnlock').hidden) return;
+  const info = await bioReady(); if (!info || $('#gUnlock').hidden || K) return;
+  const due = bioDue(info); b.hidden = false; or.hidden = due; b.disabled = due;
   b.lastElementChild.textContent = due ? `Enter your passphrase: it is asked every ${info.days} days` : 'Unlock with fingerprint or screen lock';
+  if (!due && $('#gSub').textContent === UNLOCK_SUB) $('#gSub').textContent = 'Use your fingerprint or screen lock, or your passphrase.';
+  if (due || coarse) return;
+  bioArm = { focus: true, move: why === 'idle' ? 0 : -1 };
+  if (why === 'start') bioAuto();
 }
-async function bioUnlock() {
+function bioAuto() {
+  if (!bioArm || K || $('#gUnlock').hidden || $('#gBio').hidden || $('#gBio').disabled || document.hidden || !document.hasFocus() || $('#gPass').value) return;
+  bioArm = null; bioUnlock(true);
+}
+async function bioUnlock(auto) {
   const info = await bioReady(); if (!info || bioDue(info) || K) return;
-  const b = $('#gBio'); b.disabled = true; $('#gErr').textContent = '';
+  const b = $('#gBio'); b.disabled = true; $('#gErr').textContent = ''; const t0 = Date.now();
   try {
     if (!(await takeLock())) throw new Error(OTHER_TAB);
     try { const prf = await prfGet(unb64(info.cred), unb64(info.salt)); await Vault.bioUnlock(prf); }
-    catch (e) { freeLock(); throw e && e.name === 'NotAllowedError' ? new Error('Device unlock was cancelled or timed out.') : e; }
+    catch (e) { freeLock(); throw e; }
     $('#gProgT').textContent = 'Opening your chats…';
     await afterOpen(kdfBar($('#gProg')));
-  } catch (e) { $('#gErr').textContent = e.message; $('#gProg').hidden = true; $('#gProgT').textContent = ''; }
+  } catch (e) {
+    $('#gProg').hidden = true; $('#gProgT').textContent = '';
+    if (e && e.name === 'NotAllowedError') {
+      // a prompt that timed out means nobody was there: ask again once the mouse moves
+      if (auto && Date.now() - t0 > 100e3) bioArm = { focus: false, move: 0 };
+      $('#gErr').textContent = auto ? '' : 'Device unlock was cancelled or timed out.';
+    } else $('#gErr').textContent = e.message;
+  }
   finally { b.disabled = false; }
 }
 async function bioDlg() {
@@ -2026,7 +2047,7 @@ function bind() {
   $('#inLegacy').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) legacyDlg(f); };
   const busyBtn = (b, on, label) => { b.disabled = on; b.textContent = label; };
   $('#gForm').onsubmit = async e => {
-    e.preventDefault(); const p = $('#gPass').value; if (!cleanPass(p)) return; hidePass();
+    e.preventDefault(); const p = $('#gPass').value; if (!cleanPass(p)) { if (!$('#gBio').hidden && !$('#gBio').disabled) bioUnlock(); return; } hidePass();
     const b = $('#gGo'); busyBtn(b, true, 'Unlocking…'); $('#gErr').textContent = ''; $('#gProgT').textContent = 'Checking your passphrase…';
     try { await gateUnlock(p); $('#gPass').value = ''; }
     catch (err) { $('#gErr').textContent = err.message; $('#gProg').hidden = true; $('#gProgT').textContent = ''; $('#gPass').select(); }
@@ -2051,11 +2072,14 @@ function bind() {
   let lastAct = Date.now(); const touch = () => { lastAct = Date.now(); };
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, touch, { passive: true, capture: true });
   $('#msgs').addEventListener('scroll', () => { touch(); fab(); }, { passive: true });
-  const idle = () => { if (JOB) { touch(); return; } if (K && S.settings.lock > 0 && Date.now() - lastAct > S.settings.lock * 60000) lock(); };
+  const idle = () => { if (JOB) { touch(); return; } if (K && S.settings.lock > 0 && Date.now() - lastAct > S.settings.lock * 60000) lock('idle'); };
   setInterval(idle, 10000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { veil(true); if (K) persist().catch(() => {}); } else idle(); });
   addEventListener('pagehide', () => { if (K) persist().catch(() => {}); });
-  addEventListener('blur', () => veil(true)); addEventListener('focus', () => veil(false));
+  addEventListener('blur', () => veil(true)); addEventListener('focus', () => { veil(false); if (bioArm && bioArm.focus) setTimeout(bioAuto, 150); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && bioArm && bioArm.focus) setTimeout(bioAuto, 150); });
+  let mv = null; $('#gate').addEventListener('pointermove', e => { if (!bioArm || bioArm.move < 0 || e.pointerType !== 'mouse') { mv = null; return; } if (!mv) { mv = [e.clientX, e.clientY]; return; } if (Math.hypot(e.clientX - mv[0], e.clientY - mv[1]) > 24) { mv = null; bioAuto(); } });
+  $('#gPass').addEventListener('input', () => { bioArm = null; });
   $('#veil').addEventListener('click', () => veil(false));
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); INSTALL = e; });
   addEventListener('beforeunload', e => { if (JOB) { e.preventDefault(); e.returnValue = ''; } });
