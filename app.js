@@ -42,6 +42,7 @@ const P = {
   link:'M10.6 13.4a1 1 0 0 0 1.4 0l4-4a3 3 0 0 0-4.2-4.2l-1.5 1.5 1.4 1.4 1.5-1.5a1 1 0 0 1 1.4 1.4l-4 4a1 1 0 0 0 0 1.4Zm2.8-2.8a1 1 0 0 0-1.4 0l-4 4a3 3 0 0 0 4.2 4.2l1.5-1.5-1.4-1.4-1.5 1.5a1 1 0 0 1-1.4-1.4l4-4a1 1 0 0 0 0-1.4Z',
   phone:'M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.33.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1L6.6 10.8Z',
   pinmap:'M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z',
+  storage:'M4 4h16v6H4zM15 6v2h2V6zM4 14h16v6H4zM15 16v2h2v-2z',
   check:'M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6L20.1 8.4 18.7 7l-9.2 9.2Z',
   eye:'M12 5c-5 0-9.3 3.1-11 7 1.7 3.9 6 7 11 7s9.3-3.1 11-7c-1.7-3.9-6-7-11-7Zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
   eyeoff:'M2.8 2.8 1.4 4.2l3.3 3.3C3 8.7 1.8 10.2 1 12c1.7 3.9 6 7 11 7 1.6 0 3.1-.3 4.5-.9l3.3 3.3 1.4-1.4L2.8 2.8Zm9.2 13.7a4.5 4.5 0 0 1-4.1-6.3l1.5 1.5a2.5 2.5 0 0 0 2.9 2.9l1.5 1.5c-.6.3-1.2.4-1.8.4ZM12 5c5 0 9.3 3.1 11 7-.6 1.4-1.5 2.7-2.6 3.7l-3.3-3.3c.2-.4.4-.9.4-1.4A4.5 4.5 0 0 0 11.4 7.5L8.9 5.4C9.9 5.1 10.9 5 12 5Z',
@@ -410,7 +411,7 @@ function rebuildPool() {
   for (const s of S.settings.gone || []) POOL.seen.add(s); // deleted on purpose: not added again
   for (const [id, x] of Object.entries(S.media)) {
     if (x.src) POOL.seen.add(x.src);
-    if (linked.has(id)) continue;
+    if (linked.has(id) || x.bin) continue;
     poolAdd({ id, name: x.n, size: x.z, ft: x.ft ?? null, cat: x.cat || catOf('', x.n), day: x.day || 0, seq: x.seq || 0, sent: !!x.sent });
   }
   for (const a of POOL.byDay.values()) a.sort((x, y) => x.seq - y.seq);
@@ -470,7 +471,7 @@ async function storeFile(f, cid) {
   const src = await v.source();
   try { await Vault.putFile(id, src, f.size, b => { if (job) job.tick(b); }, job && job.ctl.signal); }
   catch (e) { await Vault.delFiles([[id, f.size]]).catch(() => {}); throw e; }
-  const meta = { n: v.name, t: type, z: f.size, src: v.name + '|' + f.size, cat: f.cat }; if (f._h) meta.h = f._h;
+  const meta = { n: v.name, t: type, z: f.size, src: v.name + '|' + f.size, cat: f.cat }; if (f._h) meta.h = f._h; if (IMP) meta.imp = IMP.id;
   if (cid) meta.c = cid; if (f.ft != null) meta.ft = f.ft; if (f.day) { meta.day = f.day; meta.seq = f.seq; } if (f.sent) meta.sent = 1; if (f.priv) meta.priv = 1; if (f.own) meta.own = 1;
   if ((/^image\//.test(type) && f.size > 160 * 1024) || (/^video\//.test(type) && f.size < 1073741824)) {
     const b = src instanceof Blob ? src.slice(0, src.size, type) : (await v.blob()).slice(0, f.size, type), th = await makeThumb(b, type);
@@ -486,8 +487,8 @@ async function attach(c, m, f, how, rep) {
   if ((how === 'date' || (how === 'time' && !(f.ft != null && Math.abs(f.ft - m.t) <= 60))) && await sameNearby(c, m, f).catch(() => false)) { POOL.used.add(f.i); if (rep) rep.same = (rep.same || 0) + 1; return false; }
   if (!f.id) { try { await storeFile(f, c.id); } catch (e) { if (e && e.name === 'AbortError') throw e; if (rep) rep.fail.push([f.name, e.message]); return false; } }
   else if (S.media[f.id]) S.media[f.id].c = c.id;
-  m.m = f.id; if (how === 'date' || how === 'time') m.d = 1; else delete m.d; POOL.used.add(f.i);
-  if (rep) rep[how === 'name' ? 'mName' : how === 'time' ? 'mTime' : how === 'date' ? 'mDate' : 'mPick']++;
+  m.m = f.id; delete m.o; delete m.b; delete m.xd; if (how === 'date' || how === 'time') m.d = 1; else if (how !== 'back') delete m.d; POOL.used.add(f.i);
+  if (rep) { const k = { name: 'mName', time: 'mTime', date: 'mDate', back: 'mBack' }[how] || 'mPick'; rep[k] = (rep[k] || 0) + 1; }
   markDirty(c); markMeta();
   return true;
 }
@@ -498,12 +499,22 @@ function detach(c, m) {
 }
 async function linkMedia(rep) {
   if (!POOL.files.length) return;
-  const pending = []; for (const c of S.chats) for (const m of c.msgs) if (m.f & 8 && !m.m && m.s >= 0) pending.push([c, m]);
+  const pending = []; for (const c of S.chats) for (const m of c.msgs) if (m.f & 8 && !m.m && !m.b && !m.xd && m.s >= 0) pending.push([c, m]);
   const free = f => !POOL.used.has(f.i);
   let k = 0;
+  // 0) a file removed earlier to save space goes back to the messages that showed it
+  const back = new Map();
+  for (const [c, m] of pending) {
+    const key = m.o; if (!key) continue;
+    if (back.has(key)) { m.m = back.get(key); delete m.o; markDirty(c); rep.mBack = (rep.mBack || 0) + 1; continue; }
+    const [n, z] = splitSrc(key), a = (POOL.byName.get(nameKey(n)) || []).filter(f => free(f) && f.name === n && f.size === z);
+    if (a.length && await attach(c, m, a[0], 'back', rep)) back.set(key, m.m);
+  }
+  // the others wait for their own file; no other file is guessed for them
+  for (let j = pending.length - 1; j >= 0; j--) if (pending[j][1].o || pending[j][1].m) pending.splice(j, 1);
   // 1) the export names the file: take the copy saved closest to the message
   for (const [c, m] of pending) {
-    if (m.n) { const a = (POOL.byName.get(nameKey(m.n)) || []).filter(free); if (a.length) { a.sort((x, y) => gap(x, m) - gap(y, m)); await attach(c, m, a[0], 'name', rep); } }
+    if (m.n && !m.m) { const a = (POOL.byName.get(nameKey(m.n)) || []).filter(free); if (a.length) { a.sort((x, y) => gap(x, m) - gap(y, m)); await attach(c, m, a[0], 'name', rep); } }
     if (++k % 50 === 0) { JOB && JOB.say('Linking by file name…'); await sleep(0); }
   }
   // 2) the time the phone saved the file (kept by most copies), close to the message time
@@ -571,7 +582,7 @@ function mergeMsgs(dst, src, nameOf) {
   for (const m of src.msgs) {
     if (m.s < 0 && hasE2E && E2E.test(m.x)) continue;
     const n = m.s < 0 ? '' : nameOf(m), h = have.get(key(m.t, n, m));
-    if (h && h.length) { const ex = h.pop(); if (m.m && !ex.m) { ex.m = m.m; ex.n = m.n; ex.k = m.k; } else if (m.n && !ex.n) { ex.n = m.n; if (ex.k === 'media') ex.k = m.k; } if (m.q && !ex.q) ex.q = m.q; if (m.f & 4) ex.f = (ex.f | 0) | 4; m._ex = ex; continue; }
+    if (h && h.length) { const ex = h.pop(); if (m.m && !ex.m) { ex.m = m.m; ex.n = m.n; ex.k = m.k; delete ex.o; } else if (m.n && !ex.n) { ex.n = m.n; if (ex.k === 'media') ex.k = m.k; } if (m.q && !ex.q) ex.q = m.q; if (m.f & 4) ex.f = (ex.f | 0) | 4; m._ex = ex; continue; }
     const c = { ...m, s: m.s < 0 ? -1 : sid(n) }; delete c._qi; delete c._ex; add.push(c); m._ex = c;
   }
   if (add.length) { dst.msgs = dst.msgs.concat(add).map((m, i) => [m, i]).sort((a, b) => a[0].t - b[0].t || a[1] - b[1]).map(a => a[0]); }
@@ -601,6 +612,7 @@ const dur = s => s >= 3600 ? Math.floor(s / 3600) + ' h ' + Math.round((s % 3600
 async function handleFiles(list, opt = {}) {
   if (!list.length) return;
   if (JOB) return toast('An import is already running.');
+  if (REMOVING) return toast('Wait until the files are removed, then add them.');
   const into = opt.into ? S.chats.find(c => c.id === opt.into) : null;
   if (!K) { if (opt.into) return; heldFiles = list; const h = await Vault.head(); showGate(h ? 'unlock' : 'create'); $('#gSub').textContent = h ? `Unlock first. The ${nf(list.length)} file${list.length > 1 ? 's' : ''} you added will go into your vault.` : `Create your vault first. The ${nf(list.length)} file${list.length > 1 ? 's' : ''} you added will go into it.`; return; }
   const rep = { chats: 0, msgs: 0, merged: 0, added: 0, media: 0, skip: [], fail: [], pool: 0, dup: 0, mName: 0, mTime: 0, mDate: 0, mPick: 0, pick: 0, big: 0, stored: 0, bytes: 0, stopped: false, into, theirs: [] };
@@ -625,6 +637,7 @@ async function handleFiles(list, opt = {}) {
     keepAll = choice === 'all';
   }
   const job = startJob('Adding to your vault'); job.total = keepAll ? newBytes : 0;
+  IMP = { id: rid(), at: Date.now(), what: impLabel(list) };
   try {
     // files inside a chat's own export
     let k = 0;
@@ -634,9 +647,11 @@ async function handleFiles(list, opt = {}) {
       if ((S.settings.gone || []).includes(key)) continue; // a file deleted from the vault
       let id = null;
       if (POOL.seen.has(key) && !fresh.includes(d)) { const ex = POOL.files.find(f => f.id && S.media[f.id] && S.media[f.id].src === key && !POOL.used.has(f.i)); if (ex) { POOL.used.add(ex.i); id = ex.id; } else id = Object.keys(S.media).find(x => S.media[x].src === key) || null; }
+      if (id && S.media[id] && S.media[id].bin) continue; // in the Bin
+      if (d.m && ((d.m._ex || d.m).xd || (d.m._ex || d.m).b)) continue; // its file is in the Bin or was deleted
       if (!id) { job.say('Storing chat files…'); id = await storeFile({ vf: d.v, name: d.v.name, size: d.v.size || 0, ft: null, cat: catOf(d.v.dir || '', d.v.name), own: true }, into.id); POOL.seen.add(key); rep.media++; }
       if (d.extra) { into.files = into.files || []; if (!into.files.includes(id)) into.files.push(id); markDirty(into); }
-      else { const target = d.m._ex || d.m; target.m = id; markDirty(into); }
+      else { const target = d.m._ex || d.m; target.m = id; delete target.o; markDirty(into); }
       if (++k % 100 === 0) await checkpoint();
     }
     if (POOL.files.length && S.chats.length) { job.say('Linking media to messages…'); await linkMedia(rep); }
@@ -656,6 +671,7 @@ async function handleFiles(list, opt = {}) {
   }
   // files from this import that were not stored are forgotten again
   POOL.files.forEach(f => { if (f.vf) { POOL.seen.delete(f.vf.name + '|' + (f.vf.size || 0)); } });
+  impDone();
   try { await checkpoint(); } catch (e) { rep.fail.push(['saving', e.message]); }
   rebuildPool();
   rep.bytes = job.done; JOB = null; closeModal();
@@ -665,6 +681,16 @@ async function handleFiles(list, opt = {}) {
   showReport(rep);
 }
 async function checkpoint() { F.state = true; await persist(); }
+// each import is remembered (when, and which folders or files were chosen) so its files can be removed together later
+let IMP = null;
+function impLabel(list) {
+  const top = [...new Set(list.map(x => { const p = String(x.path || '').split('/').filter(Boolean); return p.length > 1 ? p[0] + ' (folder)' : (x.file && x.file.name) || p[0] || 'files'; }))].sort();
+  return top.slice(0, 2).join(', ') + (top.length > 2 ? ` and ${nf(top.length - 2)} more` : '');
+}
+function impDone() {
+  const r = IMP; IMP = null; if (!r || !Object.values(S.media).some(x => x.imp === r.id)) return;
+  (S.settings.imps || (S.settings.imps = [])).push(r); F.state = true;
+}
 function showReport(r) {
   const parts = [];
   if (r.chats) parts.push(`<li><b>${nf(r.chats)}</b> new chat${r.chats > 1 ? 's' : ''} · ${nf(r.msgs)} messages</li>`);
@@ -674,6 +700,7 @@ function showReport(r) {
   else if (r.dup) parts.push(`<li>${nf(r.dup)} files from your media folders were already in the vault</li>`);
   const ln = r.mName + r.mTime + r.mDate;
   if (ln) parts.push(`<li><b>${nf(ln)}</b> linked to their messages · ${nf(r.mName)} by file name, ${nf(r.mTime)} by the time the phone saved them${r.mDate ? `, ${nf(r.mDate)} by day` : ''}</li>`);
+  if (r.mBack) parts.push(`<li><b>${nf(r.mBack)}</b> file${r.mBack > 1 ? 's' : ''} removed earlier to save space ${r.mBack > 1 ? 'are' : 'is'} back in ${r.mBack > 1 ? 'their messages' : 'its message'}</li>`);
   if (r.stored) parts.push(`<li><b>${nf(r.stored)}</b> more files kept in the vault. Find them in All media, under “Not linked”.</li>`);
   if (r.pick) parts.push(`<li><b>${nf(r.pick)}</b> messages have possible files that could not be told apart. Tap “Choose a file” on them.</li>`);
   if (r.same) parts.push(`<li>${r.same === 1 ? 'One file was a copy' : nf(r.same) + ' files were copies'} of a file already in the vault, so ${r.same === 1 ? 'it was' : 'they were'} not stored or linked twice</li>`);
@@ -682,7 +709,7 @@ function showReport(r) {
   if (r.stopped) parts.push('<li><b>Stopped.</b> Everything up to that point is saved. Add the same files again to continue; files already in the vault are skipped.</li>');
   const sk = r.skip.length ? `<h3>Skipped ${r.skip.length}</h3><ul class="rep">${r.skip.slice(0, 30).map(([n, w]) => `<li>${esc(n)}: ${esc(w)}</li>`).join('')}${r.skip.length > 30 ? `<li>and ${r.skip.length - 30} more</li>` : ''}</ul>` : '';
   const fl = r.fail.length ? `<h3>Could not be added: ${r.fail.length}</h3><ul class="rep">${r.fail.slice(0, 20).map(([n, w]) => `<li>${esc(n)}: ${esc(w)}</li>`).join('')}</ul>` : '';
-  const ok = r.chats || r.merged || ln || r.pool || r.stored || r.media;
+  const ok = r.chats || r.merged || ln || r.mBack || r.pool || r.stored || r.media;
   const me = guessMe();
   const d = modal(`<h2>${ok ? (r.stopped ? 'Import stopped' : 'Import finished') : 'Nothing new was added'}</h2>${parts.length ? `<ul class="rep">${parts.join('')}</ul>` : ''}${sk}${fl}${me ? `<div class="ban"><span>Is <b>${esc(me)}</b> you? It appears in almost every chat.</span><button class="btn sm pri" id="meYes">Yes, that's me</button></div>` : ''}<div class="acts"><button class="btn pri" data-x>OK</button></div>`);
   d.querySelector('[data-x]').onclick = closeModal;
@@ -754,6 +781,9 @@ function mediaHTML(m, c, i) {
     if (/^audio\//.test(t)) return `<div class="aud">${ic('mic')}<audio class="maud" controls preload="none" data-src="${m.m}"></audio></div>`;
     return `<div class="mchip">${ic('file')}<span><b>${esc(meta.n)}</b><small>${esc(ext(meta.n).toUpperCase() || label)} · ${size(meta.z)}</small></span>${canView(meta) ? `<button class="btn sm" data-doc="${m.m}">Open</button>` : `<button class="btn sm" data-open="${m.m}">Save</button>`}</div>`;
   }
+  if (m.b && S.media[m.b]) return `<div class="mchip off">${ic('trash')}<span><b>${esc(label)} deleted</b><small>${esc(S.media[m.b].n)} · in the Bin</small></span><button class="btn sm" data-unbin="${m.b}">Restore</button></div>`;
+  if (m.xd) return `<div class="mchip off">${ic('trash')}<span><b>${esc(label)} deleted</b><small>Deleted from this vault</small></span></div>`;
+  if (m.o) { const [on, oz] = splitSrc(m.o); return `<div class="mchip off">${ic(kIcon(m.k))}<span><b>${esc(on)}</b><small>${esc(label)} · ${size(oz)} · removed from this vault to save space. Adding the same file again brings it back here.</small></span></div>`; }
   const n = c && POOL.files.length ? cands(c, m).length : 0;
   const btn = c && i != null && POOL.files.length ? `<button class="rm" data-pick="${i}">${n ? `Choose from ${nf(n)} possible file${n > 1 ? 's' : ''}` : 'Choose a file'}</button>` : '';
   return `<div class="mchip">${ic(kIcon(m.k))}<span><b>${esc(m.n || label)}</b><small>${m.n ? esc(label) + ' · ' : ''}${POOL.files.length ? 'not linked to a file yet' : 'not included in the export'}</small>${btn}</span></div>`;
@@ -863,6 +893,7 @@ function galItems() {
   const L = linkMap(), hid = UI.showHidden ? new Set() : hiddenIds(), out = { links: [] };
   for (const k of Object.keys(CATS)) out[k] = [];
   for (const [id, x] of Object.entries(S.media)) {
+    if (x.bin) continue;
     const lk = L.get(id), c = lk && lk[0];
     if (!lk && x.c && hid.has(x.c)) continue;
     if (lk && hid.has(c.id)) continue;
@@ -876,8 +907,8 @@ function galItems() {
   return out;
 }
 function gTile(it, label) {
-  const x = S.media[it.id], vid = /^video\//.test(x.t), canSee = (/^image\//.test(x.t) && !/heic|heif/.test(x.t)) || x.th;
-  return `<button class="tile" data-view="${it.id}" data-vc="gal" title="${esc((it.c ? it.c.title + ' · ' : '') + (it.t ? shortDate(it.t) : x.n))}">${canSee ? `<img alt="" data-th="${it.id}">` : `<span class="pk-f">${ic(kIcon(x.cat))}${esc(x.n)}</span>`}${vid ? playIc() : ''}${label && it.c ? `<span class="tc">${esc(it.c.title)}</span>` : !it.c ? '<span class="tc nl">Not linked</span>' : ''}</button>`;
+  const x = S.media[it.id], vid = /^video\//.test(x.t), canSee = (/^image\//.test(x.t) && !/heic|heif/.test(x.t)) || x.th, sel = UI.gsel;
+  return `<button class="tile${sel ? ' gs' + (sel.has(it.id) ? ' on' : '') : ''}" ${sel ? `data-gs="${it.id}"` : `data-view="${it.id}" data-vc="gal"`} title=""${esc((it.c ? it.c.title + ' · ' : '') + (it.t ? shortDate(it.t) : x.n))}">${canSee ? `<img alt="" data-th="${it.id}">` : `<span class="pk-f">${ic(kIcon(x.cat))}${esc(x.n)}</span>`}${vid ? playIc() : ''}${label && it.c ? `<span class="tc">${esc(it.c.title)}</span>` : !it.c ? '<span class="tc nl">Not linked</span>' : ''}${sel ? `<span class="gck">${ic('check')}</span>` : ''}</button>`;
 }
 function gGrid(list, label, limit) {
   let h = '', last = '', open = false;
@@ -893,10 +924,11 @@ function gGrid(list, label, limit) {
 function gRow(it, label) {
   const x = S.media[it.id], m = it.c && it.i >= 0 ? it.c.msgs[it.i] : null, w = m ? (isMe(sname(it.c, m)) ? 'You' : sname(it.c, m)) : '', who = label && it.c && w === it.c.title ? '' : w;
   const pack = ext(x.n) === 'was';
+  if (UI.gsel) return `<button class="drow gsr${UI.gsel.has(it.id) ? ' on' : ''}" data-gs="${it.id}"><span class="gck">${ic('check')}</span><span><b>${esc(x.n.slice(0, 140))}</b><small>${label && it.c ? esc(it.c.title) + ' · ' : ''}${who ? esc(who) + ' · ' : ''}${it.t ? esc(shortDate(it.t)) + ' · ' : ''}${size(x.z)}${it.c ? '' : ' · not linked'}</small></span></button>`;
   return `<div class="drow">${ic(/^audio\//.test(x.t) ? 'mic' : kIcon(x.cat))}<span><b>${esc(x.n.slice(0, 140))}</b><small>${label && it.c ? esc(it.c.title) + ' · ' : ''}${who ? esc(who) + ' · ' : ''}${it.t ? esc(shortDate(it.t)) + ' · ' : ''}${size(x.z)}${it.c ? '' : ' · not linked'}</small>${/^audio\//.test(x.t) && x.z < 64 * 1048576 ? `<audio controls preload="none" data-src="${it.id}"></audio>` : ''}</span>${pack ? `<button class="btn sm" data-pack="${it.id}">Open</button>` : canView(x) && !/^audio\//.test(x.t) ? `<button class="btn sm" data-doc="${it.id}">Open</button>` : ''}<button class="btn sm" data-open="${it.id}">Save</button>${it.c && it.i >= 0 ? `<button class="ib" data-go="${it.c.id}:${it.i}" title="Show in chat" aria-label="Show in chat">${ic('back', 'rev')}</button>` : ''}</div>`;
 }
 // on a phone, closing All media goes back to where it was opened from: the chat, or the chat list
-function closeGal() { $('#gal').hidden = true; $('#gal').innerHTML = ''; GAL.vis = []; if (UI.chat) { $('#chat').hidden = false; if (!UI.galFrom && narrow()) $('#main').classList.remove('open'); } else { $('#main').classList.remove('open'); showEmpty(); } }
+function closeGal() { UI.gsel = null; $('#gal').hidden = true; $('#gal').innerHTML = ''; GAL.vis = []; if (UI.chat) { $('#chat').hidden = false; if (!UI.galFrom && narrow()) $('#main').classList.remove('open'); } else { $('#main').classList.remove('open'); showEmpty(); } }
 function renderGallery(keepTop) {
   const g = $('#gal'), all = galItems(), names = { ...CATS, links: 'Links' };
   const tabs = Object.keys(names).filter(k => all[k].length || k === 'image' || k === UI.gtab);
@@ -909,14 +941,18 @@ function renderGallery(keepTop) {
   else if (VISCATS.has(tab)) body = gGrid(items, label, UI.gridN);
   else body = items.slice(0, UI.gridN).map(it => gRow(it, label)).join('') + (items.length > UI.gridN ? `<button class="btn morebtn" data-act="more-grid">Show more (${nf(items.length - UI.gridN)} left)</button>` : '');
   const lf = [['all', 'All'], ['linked', 'In chats'], ['free', 'Not linked']];
-  g.innerHTML = `<header class="head"><button class="ib" data-act="gal-x" aria-label="Back">${ic('back')}</button><b>All media</b><select id="galChat" aria-label="Show media from"><option value="">All chats</option>${vis.map(c => `<option value="${c.id}"${UI.galChat === c.id ? ' selected' : ''}>${esc(c.title)}</option>`).join('')}</select></header>
+  if (tab === 'links') UI.gsel = null;
+  const sel = UI.gsel, allOn = sel && items.length && items.every(it => sel.has(it.id));
+  g.innerHTML = `<header class="head"><button class="ib" data-act="gal-x" aria-label="Back">${ic('back')}</button><b>All media</b>${tab !== 'links' && !sel ? '<button class="btn sm" data-act="g-sel">Select</button>' : ''}<select id="galChat" aria-label="Show media from"><option value="">All chats</option>${vis.map(c => `<option value="${c.id}"${UI.galChat === c.id ? ' selected' : ''}>${esc(c.title)}</option>`).join('')}</select></header>
+    ${sel ? `<div class="gselbar"><button class="ib" data-act="g-sel-x" aria-label="Stop selecting">${ic('close')}</button><b id="gsN">${gsLabel()}</b><button class="btn sm" data-act="g-sel-all">${allOn ? 'Clear this list' : 'Select this list'}</button><button class="btn sm danger" data-act="g-sel-del">${ic('trash')}Remove</button></div>` : ''}
     <div class="chips itabs gtabs">${tabs.map(k => `<button class="chip${tab === k ? ' on' : ''}" data-gtab="${k}">${names[k]} <small>${nf(all[k].length)}</small></button>`).join('')}</div>
     ${tab === 'links' ? '' : `<div class="chips gfil">${lf.map(([v, l]) => `<button class="chip sm${UI.galLink === v ? ' on' : ''}" data-glink="${v}">${l}</button>`).join('')}</div>`}<div class="gbody">${body}</div>`;
   const gb = g.querySelector('.gbody'); lazy(gb, 'gal');
   if (keepTop != null) gb.scrollTop = keepTop;
 }
+const gsLabel = () => { const n = UI.gsel ? UI.gsel.size : 0, z = n ? [...UI.gsel].reduce((a, id) => a + ((S.media[id] && S.media[id].z) || 0), 0) : 0; return n ? `${nf(n)} selected · ${gb(z)}` : 'Tap files to select'; };
 function openGallery() {
-  UI.gridN = 300; select(-1); closeBars(); UI.galFrom = $('#main').classList.contains('open');
+  UI.gridN = 300; UI.gsel = null; select(-1); closeBars(); UI.galFrom = $('#main').classList.contains('open');
   $('#empty').hidden = true; $('#chat').hidden = true; $('#gal').hidden = false; $('#main').classList.add('open');
   renderGallery();
 }
@@ -1420,8 +1456,11 @@ function settings() {
     <label class="chk"><input type="checkbox" id="sBlur"${s.blur ? ' checked' : ''}><span>Blur the chats when I switch to another tab or app</span></label>
     <label class="chk"><input type="checkbox" id="sKeep"${s.keepAll !== false ? ' checked' : ''}><span>When adding a media folder, keep every file, not only the ones that match a message</span></label>
     <h3>Storage</h3><p class="muted" id="sUse">Checking…</p>
-    <div class="acts left"><button class="btn" data-act="m-backup">Back up</button><button class="btn" data-act="m-restore">Restore a backup</button><button class="btn" data-act="m-pass">Change passphrase</button>${BIO_OK ? '<button class="btn" data-act="bio">Fingerprint unlock</button>' : ''}<button class="btn" data-act="dups">Find duplicates</button>${INSTALL ? '<button class="btn" data-act="install">Install app</button>' : ''}<button class="btn danger-o" data-act="m-erase">Erase this device</button></div>
+    <div class="acts left"><button class="btn" data-act="m-backup">Back up</button><button class="btn" data-act="m-restore">Restore a backup</button><button class="btn" data-act="m-pass">Change passphrase</button>${BIO_OK ? '<button class="btn" data-act="bio">Fingerprint unlock</button>' : ''}<button class="btn" data-act="storage">Storage and Bin</button>${INSTALL ? '<button class="btn" data-act="install">Install app</button>' : ''}<button class="btn danger-o" data-act="m-erase">Erase this device</button></div>
+    <h3>App</h3><p class="muted" id="sVer">${SWOK ? 'Checking the version…' : 'Updates work in the installed app or on the https page.'}</p>
+    ${SWOK ? `<div class="acts left"><button class="btn" data-act="chk-upd">${UPD ? 'A new version is ready: see what it changes' : 'Check for updates'}</button></div>` : ''}
     <div class="acts"><button class="btn pri" data-x>Done</button></div>`);
+  if (SWOK) swAsk(navigator.serviceWorker.controller, { t: 'ver' }).then(r => { const el = $('#sVer'); if (el) el.textContent = r ? `Version ${String(r.v).replace(/^cv-/, '')}. New versions are only installed when you choose Update.` : 'Version unknown. Reload the page once.'; });
   (async () => { const u = await Vault.usage(), p = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted().catch(() => false) : false, n = Object.keys(S.media).length, z = Object.values(S.media).reduce((a, x) => a + (x.z || 0), 0);
     const el = $('#sUse'); if (el) el.textContent = `${nf(S.chats.length)} chats · ${nf(n)} files (${gb(z)}). Using ${gb(u.used)}${u.quota ? ` of about ${gb(u.quota)} this browser allows` : ''}. ${p ? 'The browser keeps this storage until you erase it.' : 'The browser may clear this storage if the device runs low on space, so keep a backup.'}${s.bk ? ` Last backup: ${new Date(s.bk).toLocaleDateString()}.` : ' No backup yet.'}`; })();
   d.querySelector('[data-x]').onclick = () => {
@@ -1491,9 +1530,10 @@ async function legacyDlg(item) {
   const st = L.st, ids = Object.keys(st.media || {}), map = new Map();
   if (st.settings && st.settings.me && S.settings.me.length === 1 && nn(S.settings.me[0]) === 'you') S.settings.me = [...new Set(['You', ...st.settings.me])];
   const job = startJob('Moving the old vault file'); job.total = ids.reduce((a, id) => a + (st.media[id].z || 0), 0);
+  IMP = { id: rid(), at: Date.now(), what: 'Old vault file' };
   const rep = { chats: 0, msgs: 0, merged: 0, added: 0, media: 0, skip: [], fail: [], pool: 0, dup: 0, mName: 0, mTime: 0, mDate: 0, mPick: 0, pick: 0, big: 0, stored: 0, bytes: 0, stopped: false };
   try {
-    const bySrc = new Map(Object.entries(S.media).map(([i, v]) => [v.src, i]));
+    const bySrc = new Map(Object.entries(S.media).filter(([, v]) => !v.bin).map(([i, v]) => [v.src, i]));
     for (const id of ids) {
       const x = st.media[id]; job.say('Moving files…');
       const ex = x.z ? bySrc.get(x.n + '|' + x.z) : null; // already in the vault from the media folder
@@ -1508,6 +1548,7 @@ async function legacyDlg(item) {
       integrate(c, rep);
     }
   } catch (e) { if (e && e.name === 'AbortError') rep.stopped = true; else rep.fail.push(['old vault', e.message]); }
+  impDone();
   try { await checkpoint(); } catch (e) { rep.fail.push(['saving', e.message]); }
   rebuildPool(); rep.bytes = job.done; JOB = null; closeModal();
   sortChats(); renderList(); showEmpty(); banner(); showReport(rep);
@@ -1594,7 +1635,7 @@ function stepBack() {
   if (UI.sel >= 0) return select(-1);
   if (!$('#findBar').hidden || !$('#dateBar').hidden) return closeBars(true);
   if (UI.info) { if (UI.ipage) { UI.ipage = null; UI.gridN = 300; renderInfo(); } else { UI.info = false; $('#info').hidden = true; } return; }
-  if (!$('#gal').hidden) return closeGal();
+  if (!$('#gal').hidden) { if (UI.gsel) { UI.gsel = null; return renderGallery($('#gal .gbody').scrollTop); } return closeGal(); }
   if (UI.chat) { if (narrow()) { $('#main').classList.remove('open'); select(-1); closeBars(); } else closeChat(); }
 }
 function backSetup() {
@@ -1738,40 +1779,147 @@ async function openPdf(id) {
 
 /* ---------- deleting from the vault ---------- */
 function refsOf(id) { const out = []; for (const c of S.chats) c.msgs.forEach((m, i) => { if (m.m === id) out.push([c, i]); }); return out; }
-// removes files everywhere in the vault; they are remembered so the same import does not add them again
-async function delFiles(ids) {
+const srcOf = x => x.src || x.n + '|' + (x.z || 0);
+const splitSrc = s => { const k = s.lastIndexOf('|'); return [s.slice(0, k), +s.slice(k + 1) || 0]; };
+// Removes files everywhere in the vault.
+// keep: the messages keep a note of the file (name and size), and adding the same file again puts it back there.
+// Otherwise the file is remembered as deleted, so adding the same folder again does not bring it back.
+async function delFiles(ids, keep = false, onStep) {
   ids = [...new Set(ids)].filter(id => S.media[id]); if (!ids.length) return 0;
-  const set = new Set(ids), gone = S.settings.gone || (S.settings.gone = []);
+  const set = new Set(ids), gone = S.settings.gone || (S.settings.gone = []), had = new Set(gone);
   for (const c of S.chats) {
     let ch = false;
-    for (const m of c.msgs) if (m.m && set.has(m.m)) { delete m.m; delete m.d; ch = true; }
+    for (const m of c.msgs) {
+      if (m.m && set.has(m.m)) { if (keep) m.o = srcOf(S.media[m.m]); else { delete m.d; m.xd = 1; } delete m.m; ch = true; }
+      else if (m.b && set.has(m.b)) { delete m.b; delete m.d; m.xd = 1; ch = true; }
+    }
     if (c.files && c.files.some(x => set.has(x))) { c.files = c.files.filter(x => !set.has(x)); ch = true; }
     if (ch) markDirty(c);
   }
   const items = ids.map(id => [id, S.media[id].z || 0]);
   for (const id of ids) {
-    const x = S.media[id]; if (x.src && !gone.includes(x.src)) gone.push(x.src); delete S.media[id];
+    const x = S.media[id], k = srcOf(x); if (!keep && !had.has(k)) { gone.push(k); had.add(k); } delete S.media[id];
     const u = URLS.get(id); if (u) { URL.revokeObjectURL(u.u); urlBytes -= u.z; URLS.delete(id); }
     const th = THUMBS.get(id); if (th) { URL.revokeObjectURL(th); THUMBS.delete(id); }
   }
   markMeta(); markDirty(); rebuildPool();
-  clearTimeout(saveT); await persist(); await Vault.delFiles(items);
+  clearTimeout(saveT); await persist();
+  for (let i = 0; i < items.length; i += 200) { await Vault.delFiles(items.slice(i, i + 200)); if (onStep) onStep(Math.min(1, (i + 200) / items.length)); }
   return ids.length;
 }
-function redraw() { renderList(); if (UI.chat && S.chats.includes(UI.chat)) { keepScroll(renderMsgs); if (UI.info) renderInfo($('#info .ibody') && $('#info .ibody').scrollTop); } if (!$('#gal').hidden) renderGallery($('#gal .gbody') && $('#gal .gbody').scrollTop); }
-async function delFileDlg(id) {
-  const x = S.media[id]; if (!x) return; const refs = refsOf(id);
-  const ok = await ask({ title: 'Delete this file from the vault?', body: `<b>${esc(x.n)}</b>, ${size(x.z)}. ${refs.length ? (refs.length === 1 ? 'Its message stays, without the file. ' : `The ${nf(refs.length)} messages that show it stay, without the file. `) : ''}Adding the same folder again later does not bring it back. Your original file is not changed.`, ok: 'Delete', danger: true });
-  if (!ok) return;
-  try { await delFiles([id]); } catch (e) { return toast('Could not delete: ' + e.message); }
-  redraw(); toast('Deleted from the vault.');
+// Deleting moves files to the Bin: they leave the chats and All media but stay encrypted here,
+// so they can be restored to the same messages or deleted for good later.
+function binFiles(ids) {
+  ids = ids.filter(id => S.media[id] && !S.media[id].bin); if (!ids.length) return 0;
+  const set = new Set(ids), at = Date.now();
+  for (const id of ids) S.media[id].bin = { at, f: [] };
+  for (const c of S.chats) {
+    let ch = false;
+    for (const m of c.msgs) if (m.m && set.has(m.m)) { m.b = m.m; delete m.m; ch = true; }
+    if (c.files && c.files.some(x => set.has(x))) { for (const x of c.files) if (set.has(x)) S.media[x].bin.f.push(c.id); c.files = c.files.filter(x => !set.has(x)); ch = true; }
+    if (ch) markDirty(c);
+  }
+  for (const id of ids) { const u = URLS.get(id); if (u) { URL.revokeObjectURL(u.u); urlBytes -= u.z; URLS.delete(id); } }
+  markMeta(); rebuildPool();
+  return ids.length;
 }
+function unbinFiles(ids) {
+  ids = ids.filter(id => S.media[id] && S.media[id].bin); if (!ids.length) return 0;
+  const set = new Set(ids);
+  for (const c of S.chats) {
+    let ch = false;
+    for (const m of c.msgs) if (m.b && set.has(m.b)) { if (!m.m) m.m = m.b; delete m.b; ch = true; }
+    for (const id of ids) if (S.media[id].bin.f.includes(c.id)) { c.files = c.files || []; if (!c.files.includes(id)) c.files.push(id); ch = true; }
+    if (ch) markDirty(c);
+  }
+  for (const id of ids) delete S.media[id].bin;
+  markMeta(); rebuildPool();
+  return ids.length;
+}
+const binIds = () => Object.keys(S.media).filter(id => S.media[id].bin);
+// asks how to remove files, then removes them. pref: which choice comes first ('bin' or 'keep')
+let REMOVING = false;
+async function removeDlg(ids, pref = 'bin') {
+  ids = [...new Set(ids)].filter(id => S.media[id] && !S.media[id].bin); if (!ids.length) return false;
+  if (JOB) { toast('Wait for the import to finish first.'); return false; }
+  const z = ids.reduce((a, id) => a + (S.media[id].z || 0), 0), shown = ids.filter(id => refsOf(id).length).length, one = ids.length === 1;
+  const opts = [['bin', 'Move to the Bin'], ['keep', 'Remove from this device']]; if (pref === 'keep') opts.reverse(); opts[0][2] = true; opts.push(['cancel', 'Cancel']);
+  const what = await choose({ title: one ? `Remove ${S.media[ids[0]].n}?` : `Remove ${nf(ids.length)} files (${gb(z)})?`,
+    body: `<ul class="rep"><li><b>Move to the Bin</b>: ${one ? 'the file leaves' : 'the files leave'} ${shown ? (one ? 'its chat and ' : 'their chats and ') : ''}All media. From the Bin you can restore ${one ? 'it' : 'them'} to the same place, or delete ${one ? 'it' : 'them'} for good. ${one ? 'It still uses' : 'They still use'} space until then.</li>
+    <li><b>Remove from this device</b>: frees ${gb(z)} now. ${shown ? (one ? 'Its message keeps' : 'Their messages keep') + ' a note of the file, and adding' : 'Adding'} the same file again brings it back.</li></ul>
+    <p class="muted">Messages and their text stay either way. Your original files on the phone or computer are not touched.</p>`, options: opts });
+  if (!what || what === 'cancel') return false;
+  if (what === 'bin') {
+    binFiles(ids); clearTimeout(saveT);
+    try { await persist(); } catch (e) { toast('Could not save: ' + e.message); }
+    redraw(); toast(`${one ? 'Moved' : `Moved ${nf(ids.length)} files`} to the Bin.`); return true;
+  }
+  progress('Removing files…', 0); REMOVING = true;
+  try { await delFiles(ids, true, f => progress('Removing files…', f)); } catch (e) { closeModal(); toast('Could not remove: ' + e.message); return false; }
+  finally { REMOVING = false; }
+  closeModal(); redraw(); toast(`${one ? 'Removed' : `Removed ${nf(ids.length)} files`}. ${gb(z)} freed.`);
+  return true;
+}
+// the Bin: restore files to where they were, or delete them for good
+function binDlg() {
+  if (JOB) return toast('Wait for the import to finish first.');
+  const hid = UI.showHidden ? new Set() : hiddenIds(), use = new Map();
+  for (const c of S.chats) for (const m of c.msgs) if (m.b) (use.get(m.b) || use.set(m.b, new Set()).get(m.b)).add(c);
+  let hidN = 0;
+  const list = binIds().map(id => ({ id, x: S.media[id], cs: [...(use.get(id) || [])] })).filter(it => { const h = it.cs.some(c => hid.has(c.id)) || it.x.bin.f.some(cid => hid.has(cid)) || (!it.cs.length && it.x.c && hid.has(it.x.c)); if (h) hidN++; return !h; }).sort((a, b) => b.x.bin.at - a.x.bin.at);
+  const sel = new Set(); let lim = 200;
+  const day = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const row = it => { const x = it.x, vis = (/^image\//.test(x.t) && !/heic|heif/.test(x.t)) || x.th;
+    return `<button class="drow gsr bnr${sel.has(it.id) ? ' on' : ''}" data-bs="${it.id}"><span class="gck">${ic('check')}</span>${vis ? `<img class="bth" alt="" data-th="${it.id}">` : ic(kIcon(x.cat))}<span><b>${esc(x.n.slice(0, 140))}</b><small>${it.cs.length ? esc(it.cs.map(c => c.title).join(', ')) : 'Not linked'} · ${size(x.z)} · deleted ${esc(day(x.bin.at))}</small></span></button>`; };
+  const d = modal(`<h2>Bin</h2><p class="muted" id="bnSum"></p><div class="gselbar bnbar"><button class="btn sm" id="bnAll">Select all</button><button class="btn sm" id="bnBack" disabled>Restore</button><button class="btn sm danger" id="bnDel" disabled>Delete for good</button></div><div class="bnl" id="bnL"></div><div class="acts"><button class="btn pri" data-x>Close</button></div>`, { wide: true });
+  const draw = () => {
+    const z = list.reduce((a, it) => a + (it.x.z || 0), 0), sz = list.filter(it => sel.has(it.id)).reduce((a, it) => a + (it.x.z || 0), 0);
+    $('#bnSum', d).textContent = list.length ? `${nf(list.length)} file${list.length > 1 ? 's' : ''}, ${gb(z)}. Files here still use space in this browser until you delete them for good.${hidN ? ` ${nf(hidN)} more from hidden chats show when hidden chats are shown.` : ''}` : `The Bin is empty.${hidN ? ` ${nf(hidN)} files from hidden chats show when hidden chats are shown.` : ''}`;
+    $('#bnL', d).innerHTML = list.slice(0, lim).map(row).join('') + (list.length > lim ? `<button class="btn morebtn" id="bnMore">Show more (${nf(list.length - lim)} left)</button>` : '');
+    lazy($('#bnL', d), 'bin');
+    $('#bnAll', d).textContent = list.length && sel.size === list.length ? 'Clear' : 'Select all'; $('#bnAll', d).disabled = !list.length;
+    $('#bnBack', d).disabled = $('#bnDel', d).disabled = !sel.size;
+    $('#bnBack', d).textContent = sel.size ? `Restore ${nf(sel.size)}` : 'Restore'; $('#bnDel', d).innerHTML = `${ic('trash')}${sel.size ? `Delete ${nf(sel.size)} for good (${gb(sz)})` : 'Delete for good'}`;
+  };
+  d.querySelector('[data-x]').onclick = closeModal;
+  d.addEventListener('click', async e => {
+    const r = e.target.closest('[data-bs]'); if (r) { const id = r.dataset.bs; if (sel.has(id)) sel.delete(id); else sel.add(id); r.classList.toggle('on', sel.has(id)); draw(); return; }
+    if (e.target.closest('#bnMore')) { lim += 200; draw(); return; }
+    if (e.target.closest('#bnAll')) { if (sel.size === list.length) sel.clear(); else for (const it of list) sel.add(it.id); draw(); return; }
+    if (e.target.closest('#bnBack')) {
+      const ids = [...sel]; unbinFiles(ids); clearTimeout(saveT); try { await persist(); } catch (er) { toast('Could not save: ' + er.message); }
+      closeModal(); redraw(); toast(`Restored ${ids.length === 1 ? 'the file' : nf(ids.length) + ' files'} to where ${ids.length === 1 ? 'it was' : 'they were'}.`); return;
+    }
+    if (e.target.closest('#bnDel')) {
+      const ids = [...sel], z = ids.reduce((a, id) => a + (S.media[id].z || 0), 0);
+      const ok = await ask({ title: `Delete ${ids.length === 1 ? 'this file' : nf(ids.length) + ' files'} for good?`, body: `${ids.length === 1 ? 'It is' : 'They are'} erased from this vault and ${gb(z)} is freed. Messages that showed ${ids.length === 1 ? 'it' : 'them'} say the file was deleted, and adding the same files again does not bring ${ids.length === 1 ? 'it' : 'them'} back. This cannot be undone. Your original files on the phone or computer are not touched.`, ok: 'Delete for good', danger: true });
+      if (!ok) return binDlg();
+      progress('Deleting…', 0); REMOVING = true;
+      try { await delFiles(ids, false, f => progress('Deleting…', f)); } catch (er) { closeModal(); return toast('Could not delete: ' + er.message); } finally { REMOVING = false; }
+      closeModal(); redraw(); toast(`Deleted for good. ${gb(z)} freed.`);
+    }
+  });
+  draw();
+}
+// one place for everything about space: what is stored, free up space, the Bin, duplicates
+function storageDlg() {
+  const bins = binIds(), bz = bins.reduce((a, id) => a + (S.media[id].z || 0), 0), live = Object.keys(S.media).length - bins.length, lz = Object.values(S.media).reduce((a, x) => a + (x.bin ? 0 : x.z || 0), 0);
+  const d = modal(`<h2>Storage</h2><p class="muted" id="stUse">${nf(live)} files in your chats and All media, ${gb(lz)}.</p>
+    <div class="stl"><button class="strow" data-act="free">${ic('storage')}<span><b>Free up space</b><small>Choose files by import, chat, kind or size and remove them. Chats and their text stay.</small></span></button>
+    <button class="strow" data-act="bin">${ic('trash')}<span><b>Bin</b><small>${bins.length ? `${nf(bins.length)} file${bins.length > 1 ? 's' : ''}, ${gb(bz)}. Restore or delete for good.` : 'Empty. Deleted files wait here until you restore them or delete them for good.'}</small></span></button>
+    <button class="strow" data-act="dups">${ic('copy')}<span><b>Find duplicates</b><small>Files stored twice, and second copies linked by mistake.</small></span></button></div>
+    <div class="acts"><button class="btn pri" data-x>Done</button></div>`);
+  d.querySelector('[data-x]').onclick = closeModal;
+  Vault.usage().then(u => { const el = $('#stUse'); if (el && u.used) el.textContent += ` This browser uses ${gb(u.used)} for the vault${u.quota ? `, of about ${gb(u.quota)} it allows` : ''}.`; });
+}
+function redraw() { renderList(); if (UI.chat && S.chats.includes(UI.chat)) { keepScroll(renderMsgs); if (UI.info) renderInfo($('#info .ibody') && $('#info .ibody').scrollTop); } if (!$('#gal').hidden) renderGallery($('#gal .gbody') && $('#gal .gbody').scrollTop); }
+async function delFileDlg(id) { if (S.media[id] && !S.media[id].bin) { if (await removeDlg([id]) && LB) closeModal(); } }
 async function delMsgDlg() {
   const c = UI.chat, i = UI.sel; if (!c || i < 0) return; const m = c.msgs[i], x = m.m && S.media[m.m];
   if (c.msgs.length < 2) return toast('This is the only message. Delete the chat instead, from its info.');
   const shared = x ? refsOf(m.m).length > 1 : false;
   const what = x && !shared
-    ? await choose({ title: 'Delete this message?', body: '<p>It is removed from this vault and does not come back when you add the same export again. Your original export is not changed.</p>', options: [['both', `Delete the message and its file (${size(x.z)})`, true], ['msg', 'Delete the message, keep the file in All media'], ['cancel', 'Cancel']] })
+    ? await choose({ title: 'Delete this message?', body: '<p>It is removed from this vault and does not come back when you add the same export again. Your original export is not changed.</p>', options: [['both', 'Delete the message, move its file to the Bin', true], ['msg', 'Delete the message, keep the file in All media'], ['cancel', 'Cancel']] })
     : (await ask({ title: 'Delete this message?', body: `It is removed from this vault and does not come back when you add the same export again.${shared ? ' Its file stays, because another message shows it too.' : ''} Your original export is not changed.`, ok: 'Delete', danger: true })) ? 'msg' : null;
   if (!what || what === 'cancel') return;
   const fid = what === 'both' ? m.m : null;
@@ -1780,7 +1928,8 @@ async function delMsgDlg() {
   c.msgs.splice(i, 1); for (const o of c.msgs) delete o._qi; delete c._lc;
   if (UI.end > c.msgs.length) UI.end = c.msgs.length; if (UI.start >= UI.end) UI.start = Math.max(0, UI.end - WIN);
   UI.find = null; UI.open = new Set(); markDirty(c); rebuildPool();
-  try { if (fid) await delFiles([fid]); else { clearTimeout(saveT); await persist(); } } catch (e) { toast('Could not save: ' + e.message); }
+  if (fid) binFiles([fid]);
+  try { clearTimeout(saveT); await persist(); } catch (e) { toast('Could not save: ' + e.message); }
   redraw(); toast('Message deleted from the vault.');
 }
 
@@ -1813,10 +1962,10 @@ async function storedCopy(f, bySize) {
   for (const id of same) if ((await hashOf(id)) === h) return id;
   return null;
 }
-function sizeIndex() { const m = new Map(); for (const [id, x] of Object.entries(S.media)) if (x.z) (m.get(x.z) || m.set(x.z, []).get(x.z)).push(id); return m; }
+function sizeIndex(noBin) { const m = new Map(); for (const [id, x] of Object.entries(S.media)) if (x.z && !(noBin && x.bin)) (m.get(x.z) || m.set(x.z, []).get(x.z)).push(id); return m; }
 async function dupsDlg() {
   if (JOB) return toast('Wait for the import to finish first.');
-  const cand = [...sizeIndex().entries()].filter(([z, a]) => a.length > 1 && z <= HASHMAX).map(a => a[1]);
+  const cand = [...sizeIndex(true).entries()].filter(([z, a]) => a.length > 1 && z <= HASHMAX).map(a => a[1]);
   const job = startJob('Looking for files stored twice'); job.total = cand.reduce((a, l) => a + l.reduce((s, id) => s + S.media[id].z, 0), 0);
   const groups = [];
   try {
@@ -1854,6 +2003,55 @@ async function dupsDlg() {
   try { if (drop.length) await delFiles(drop); else { rebuildPool(); clearTimeout(saveT); await persist(); } } catch (e) { return toast('Could not finish: ' + e.message); }
   const pl = (n, one, many) => nf(n) + ' ' + (n === 1 ? one : many);
   redraw(); toast('Cleaned up: ' + [unlink.length && pl(unlink.length, 'wrong link removed', 'wrong links removed'), drop.length && pl(drop.length, 'extra copy deleted', 'extra copies deleted')].filter(Boolean).join(', ') + '.');
+}
+
+/* ---------- free up space: remove files by import, chat, kind or size ---------- */
+function fileUse() { const u = new Map(), add = (id, c) => (u.get(id) || u.set(id, new Set()).get(id)).add(c); for (const c of S.chats) { for (const m of c.msgs) if (m.m) add(m.m, c); for (const id of c.files || []) add(id, c); } return u; }
+function freeDlg() {
+  if (JOB) return toast('Wait for the import to finish first.');
+  const use = fileUse(), hid = UI.showHidden ? new Set() : hiddenIds(), skipped = { n: 0 };
+  const all = [];
+  for (const [id, x] of Object.entries(S.media)) {
+    if (x.bin) continue;
+    const cs = use.get(id); if (cs ? [...cs].some(c => hid.has(c.id)) : x.c && hid.has(x.c)) { skipped.n++; continue; }
+    all.push({ id, x, cs: cs || null, cat: catOfMeta(x) });
+  }
+  const imps = (S.settings.imps || []).map(r => ({ ...r, n: all.filter(f => f.x.imp === r.id).length })).filter(r => r.n).reverse(), old = all.filter(f => !f.x.imp).length;
+  const chats = S.chats.filter(c => !hid.has(c.id) && all.some(f => f.cs && f.cs.has(c))).sort((a, b) => a.title.localeCompare(b.title));
+  const cats = Object.keys(CATS).filter(k => all.some(f => f.cat === k));
+  const st = { imp: '', chat: '', cats: new Set(cats), min: 0 };
+  const day = t => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const d = modal(`<h2>Free up space</h2><p>Remove files from the vault on this device. Chats, messages, their text and links stay. Choose which files:</p>
+    <label class="fld"><span>Added</span><select id="frImp"><option value="">Any time</option>${imps.map(r => `<option value="${r.id}">${esc(day(r.at))} · ${esc(r.what || 'files')} · ${nf(r.n)} file${r.n > 1 ? 's' : ''}</option>`).join('')}${old && imps.length ? `<option value="-">Before imports were recorded · ${nf(old)} files</option>` : ''}</select>${imps.length ? '' : '<small>Imports are recorded from this version on. Earlier files can be chosen by chat, kind and size.</small>'}</label>
+    <label class="fld"><span>Chat</span><select id="frChat"><option value="">Every chat</option><option value="-">Not linked to any chat</option>${chats.map(c => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select></label>
+    <div class="fld"><span>Kinds</span><div class="frk">${cats.map(k => `<label class="chk"><input type="checkbox" value="${k}" checked><span>${esc(CATS[k])}</span></label>`).join('')}</div></div>
+    <label class="fld"><span>Size</span><select id="frMin"><option value="0">Any size</option><option value="1048576">Bigger than 1 MB</option><option value="10485760">Bigger than 10 MB</option><option value="104857600">Bigger than 100 MB</option></select></label>
+    <p class="frsum" id="frSum"></p>${skipped.n ? `<p class="muted">${nf(skipped.n)} file${skipped.n > 1 ? 's' : ''} of hidden chats ${skipped.n > 1 ? 'are' : 'is'} left alone. Show hidden chats first to include them.</p>` : ''}
+    <div class="acts"><button class="btn" data-x>Cancel</button><button class="btn danger" id="frGo">Remove</button></div>`);
+  const pick = () => all.filter(f => (!st.imp || (st.imp === '-' ? !f.x.imp : f.x.imp === st.imp)) && (!st.chat || (st.chat === '-' ? !f.cs : f.cs && [...f.cs].some(c => c.id === st.chat))) && st.cats.has(f.cat) && (f.x.z || 0) > st.min);
+  const draw = () => { const l = pick(), z = l.reduce((a, f) => a + (f.x.z || 0), 0); $('#frSum').innerHTML = l.length ? `<b>${nf(l.length)}</b> file${l.length > 1 ? 's' : ''}, <b>${gb(z)}</b>` : 'No files match.'; $('#frGo').disabled = !l.length; $('#frGo').textContent = l.length ? `Remove ${nf(l.length)}` : 'Remove'; };
+  d.querySelector('[data-x]').onclick = closeModal;
+  d.addEventListener('change', e => { const t = e.target; if (t.id === 'frImp') st.imp = t.value; else if (t.id === 'frChat') st.chat = t.value; else if (t.id === 'frMin') st.min = +t.value; else if (t.closest('.frk')) { if (t.checked) st.cats.add(t.value); else st.cats.delete(t.value); } draw(); });
+  $('#frGo').onclick = () => { const ids = pick().map(f => f.id); closeModal(); removeDlg(ids, 'keep'); };
+  draw();
+}
+
+/* ---------- choosing a new version by hand ---------- */
+async function checkUpd() {
+  if (!SWOK) return toast('Updates work in the installed app or on the https page.');
+  if (UPD) return updDlg();
+  const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
+  if (!reg) return toast('The app is not ready for updates yet. Reload the page and try again.');
+  progress('Checking for a new version…', null);
+  try { await reg.update(); } catch { closeModal(); return toast('Could not check. Are you online?'); }
+  updAt = Date.now(); const saw = !!reg.installing;
+  for (let i = 0; i < 150 && !UPD && reg.installing; i++) await sleep(200);
+  if (!UPD && reg.waiting && navigator.serviceWorker.controller) { UPD = reg.waiting; $('#upd').hidden = false; }
+  closeModal();
+  if (UPD) return updDlg();
+  if (saw) return toast('A new version was found but did not finish downloading. Try again in a moment.');
+  const cur = await swAsk(navigator.serviceWorker.controller, { t: 'ver' });
+  ask({ title: 'You have the latest version', body: `Version ${esc(cur ? String(cur.v).replace(/^cv-/, '') : '')}. Nothing newer is published. When there is, a bar at the bottom offers it, and nothing changes until you choose Update.`, ok: 'OK', cancel: 'Close' });
 }
 
 /* ---------- fingerprint, face or screen-lock unlock (passkey PRF) ---------- */
@@ -1962,7 +2160,7 @@ async function act(a) {
     case 'info-x': UI.info = false; $('#info').hidden = true; return;
     case 'sel-x': return select(-1);
     case 'sel-info': { const si = UI.sel, m = c.msgs[si], n = sname(c, m), d = D(m.t), fl = [m.f & 16 && 'Forwarded', m.f & 2 && 'Edited', m.f & 4 && 'Starred', m.f & 1 && 'Deleted'].filter(Boolean), x = m.m && S.media[m.m];
-      const dl = modal(`<h2>Message info</h2><ul class="rep"><li><b>From:</b> ${esc(isMe(n) ? 'You' : n)}</li><li><b>Sent:</b> ${WD[d.getUTCDay()]}, ${esc(longDate(m.t))} at ${esc(hms(m.t))}</li>${fl.length ? `<li><b>Marked:</b> ${fl.join(', ')}</li>` : ''}${m.f & 8 ? `<li><b>Attachment:</b> ${esc(KIND[m.k] || 'Media')}${m.n ? ' · ' + esc(m.n) : ''}${x ? ` · ${esc(x.n)}, ${size(x.z)}${x.ft != null ? ', saved on the phone ' + esc(shortDate(x.ft) + ' ' + hm(x.ft)) : ''}${m.d ? ' · matched automatically by time, so check it' : ''}` : ' (not linked to a file)'}</li>` : ''}</ul><p class="hint">Exports do not include when a message was delivered or read.</p><div class="acts">${x ? '<button class="btn" id="miUn">Unlink file</button>' : ''}${m.f & 8 && POOL.files.length ? `<button class="btn" id="miPick">${m.m ? 'Choose a different file' : 'Choose a file'}</button>` : ''}<button class="btn pri" data-x>OK</button></div>`);
+      const dl = modal(`<h2>Message info</h2><ul class="rep"><li><b>From:</b> ${esc(isMe(n) ? 'You' : n)}</li><li><b>Sent:</b> ${WD[d.getUTCDay()]}, ${esc(longDate(m.t))} at ${esc(hms(m.t))}</li>${fl.length ? `<li><b>Marked:</b> ${fl.join(', ')}</li>` : ''}${m.f & 8 ? `<li><b>Attachment:</b> ${esc(KIND[m.k] || 'Media')}${m.n ? ' · ' + esc(m.n) : ''}${x ? ` · ${esc(x.n)}, ${size(x.z)}${x.ft != null ? ', saved on the phone ' + esc(shortDate(x.ft) + ' ' + hm(x.ft)) : ''}${m.d ? ' · matched automatically by time, so check it' : ''}` : m.b && S.media[m.b] ? ` · ${esc(S.media[m.b].n)}, in the Bin` : m.xd ? ' · deleted from this vault' : m.o ? ` · ${esc(splitSrc(m.o)[0])}, removed from this vault to save space` : ' (not linked to a file)'}</li>` : ''}</ul><p class="hint">Exports do not include when a message was delivered or read.</p><div class="acts">${x ? '<button class="btn" id="miUn">Unlink file</button>' : ''}${m.f & 8 && POOL.files.length ? `<button class="btn" id="miPick">${m.m ? 'Choose a different file' : 'Choose a file'}</button>` : ''}<button class="btn pri" data-x>OK</button></div>`);
       dl.querySelector('[data-x]').onclick = closeModal;
       const pb = dl.querySelector('#miPick'); if (pb) pb.onclick = () => { closeModal(); pickDlg(si, !!m.m); };
       const ub = dl.querySelector('#miUn'); if (ub) ub.onclick = () => { closeModal(); detach(c, m); keepScroll(renderMsgs); if (UI.info) renderInfo(); toast('Unlinked. The file stays in All media, under “Not linked”.'); };
@@ -1987,6 +2185,14 @@ async function act(a) {
     case 'sel-del': return delMsgDlg();
     case 'upd': return updDlg();
     case 'dups': closeModal(); return dupsDlg();
+    case 'free': closeModal(); return freeDlg();
+    case 'storage': closeModal(); return storageDlg();
+    case 'bin': closeModal(); return binDlg();
+    case 'chk-upd': closeModal(); return checkUpd();
+    case 'g-sel': UI.gsel = new Set(); return renderGallery($('#gal .gbody').scrollTop);
+    case 'g-sel-x': UI.gsel = null; return renderGallery($('#gal .gbody').scrollTop);
+    case 'g-sel-all': { const it = galItems()[UI.gtab] || []; const on = it.every(x => UI.gsel.has(x.id)); for (const x of it) on ? UI.gsel.delete(x.id) : UI.gsel.add(x.id); return renderGallery($('#gal .gbody').scrollTop); }
+    case 'g-sel-del': { if (!UI.gsel || !UI.gsel.size) return toast('Tap files to select them first.'); const ids = [...UI.gsel]; if (await removeDlg(ids)) { UI.gsel = null; renderGallery($('#gal .gbody') && $('#gal .gbody').scrollTop); } return; }
     case 'bio': closeModal(); return bioDlg();
     case 'g-bio': return bioUnlock();
     case 'delete': return delChat();
@@ -2017,6 +2223,8 @@ function bind() {
     const f = t.closest('[data-f]'); if (f) { UI.filter = f.dataset.f; $$('.chips [data-f]').forEach(x => x.classList.toggle('on', x === f)); renderList(); return; }
     const it = t.closest('[data-c]'); if (it) { const c = S.chats.find(x => x.id === it.dataset.c); if (c) openChat(c); return; }
     const r = t.closest('[data-r]'); if (r) { const [id, i] = r.dataset.r.split(':'), c = S.chats.find(x => x.id === id); if (c) openResult(c, +i); return; }
+    const ub = t.closest('[data-unbin]'); if (ub) { if (unbinFiles([ub.dataset.unbin])) { clearTimeout(saveT); persist().catch(er => toast('Could not save: ' + er.message)); redraw(); toast('Restored.'); } return; }
+    const gs = t.closest('[data-gs]'); if (gs) { if (UI.gsel) { const id = gs.dataset.gs; if (UI.gsel.has(id)) UI.gsel.delete(id); else UI.gsel.add(id); gs.classList.toggle('on', UI.gsel.has(id)); const n = $('#gsN'); if (n) n.textContent = gsLabel(); } return; }
     const v = t.closest('[data-view]'); if (v) { viewMedia(v.dataset.view, v.dataset.vc); return; }
     const dv = t.closest('[data-doc]'); if (dv) { viewDoc(dv.dataset.doc); return; }
     const pdf = t.closest('[data-pdf]'); if (pdf) { openPdf(pdf.dataset.pdf); return; }
@@ -2033,7 +2241,8 @@ function bind() {
     if (!$('#veil').hidden) return veil(false);
     if (UI.sel >= 0) return select(-1);
     if (!$('#findBar').hidden || !$('#dateBar').hidden) return closeBars(true);
-    if (UI.info) { UI.info = false; $('#info').hidden = true; }
+    if (UI.info) { UI.info = false; $('#info').hidden = true; return; }
+    if (UI.gsel && !$('#gal').hidden) { UI.gsel = null; renderGallery($('#gal .gbody').scrollTop); }
   });
   document.addEventListener('change', e => { if (e.target.id === 'galChat') { UI.galChat = e.target.value; UI.gridN = 300; renderGallery(); } });
   let qT = 0; $('#q').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => { UI.q = e.target.value; renderList(); }, 180); });
